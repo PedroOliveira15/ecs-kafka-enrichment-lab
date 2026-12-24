@@ -1,0 +1,42 @@
+# Operating the outbox publisher
+
+[English guide](../README.md) · [Guia em português](../README.pt-BR.md) · [Experiment](benchmark.md) · [Verification](verification.md)
+
+## Decision
+
+One scheduled call used to lease one row and wait 500 ms **after** the call completed. A burst therefore queued behind the timer even when Kafka and the directory were healthy. Shortening the timer to 50 ms improves that burst at the price of more empty database calls. The chosen design changes both the amount of work per claim and the time until the next poll.
+
+1. The consumer still acknowledges individual input records. It performs the HTTP lookup outside a database transaction. The enrichment update and the outbox insert commit together.
+2. One atomic [PostgreSQL statement](../src/main/kotlin/dev/pedro/network/OutboxStore.kt) leases up to 16 due rows. `FOR UPDATE SKIP LOCKED` lets another publisher bypass locked candidates. The transaction ends before the first Kafka send.
+3. [BatchSender](../src/main/kotlin/dev/pedro/network/BatchSender.kt) submits sends without waiting for each previous future. It checks a 15 s shared budget between submissions and before waiting for replies. A single submission may still block for `max.block.ms` (5 s). A pause can outlast the 45 s lease.
+4. A second statement marks only confirmed rows whose attempt number still matches an unexpired lease. All marked rows share the same transaction timestamp. A failed, missing or unsubmitted send remains eligible for retry after lease expiry. On a confirmation transaction failure even acknowledged sends can be replayed.
+5. After a successful nonempty poll, wait 5 ms. Empty polls wait 25, 50, 100, 200, 400, 800 and then 1,000 ms. A failure uses the ceiling. The next successful batch resets the delay. A record arriving just after an idle poll can wait nearly a second before its first claim.
+
+**Delivery contract.** Publication is at least once. The attempt check prevents a stale database update. It cannot retract an event accepted by Kafka. A downstream consumer must apply the effect and persist its `eventId` atomically. The key is the event ID. There is no ordering guarantee across readings from the same device. A permanently rejected record needs investigation and can continue retrying in this lab.
+
+## Observe a run
+
+Run `pwsh -NoProfile -File ./scripts/verify.ps1 -Monitoring Explore` from the project root. Use the printed loopback URL and temporary local credentials. Type `b` in the terminal to generate another burst. Press Enter to finish. The check mode in CI uses the internal network only.
+
+[Prometheus](../monitoring/prometheus.yml) scrapes `GET /metrics` every 5 seconds. The [Grafana dashboard](../monitoring/outbox.json) is provisioned with the data source. The local server caches its read-only backlog sample for five seconds. The query examines at most 10,001 rows, including leased records. Treat 10,001 as a lower bound. A scrape can miss a short-lived backlog. Counters restart with the worker.
+
+| Signal | What it means | First check |
+| --- | --- | --- |
+| `up` or `lab_outbox_snapshot_up` is zero | Worker unreachable or backlog sample stale | Check container health, the database connection pool and schema. Disregard stale gauges. |
+| `lab_outbox_oldest_seconds` rises with `lab_outbox_pending` | Accepted work is waiting to publish | Compare successful polls to failed polls. Check broker availability and the outbox index. |
+| `lab_outbox_unconfirmed_total` rises | Some leased rows lack a definite reply | Check Kafka acknowledgment times and producer errors. Wait for lease expiry before intervening. |
+| `lab_outbox_stale_total` rises | Acknowledged rows no longer held by this attempt | Check long pauses and database stalls. Inspect downstream deduplication before any replay. |
+| `lab_directory_failures_total` grows with few pending rows | Enrichment may be failing before the outbox insert | Check the HTTP dependency and the failure topic. The dashboard alone cannot establish input consumer lag. |
+| `lab_readings_quarantined_total` rises | The error handler published a replay pointer | Examine the original record in a controlled environment. Avoid copying payloads into incident reports. |
+
+The histogram measures time from insertion to the SQL marker. The dashboard estimates its p95 since startup. The [benchmark](benchmark.md) uses producer timestamps and exact ranks, so its numbers cover more of the path. A poll failure can also mean a database exception, in which case the worker cannot classify every individual delivery.
+
+## Change and rollback
+
+`OUTBOX_BATCH_SIZE` accepts 1–64 (default 16). `OUTBOX_IDLE_LIMIT_MS` accepts 100–5,000 (default 1,000). Start with one publisher. Observe pending age, delivery errors and idle polls alongside the consumer's effects. Inspect an independent Kafka group lag measurement when diagnosing input delay.
+
+For an existing database, review the additive columns and index in [schema.sql](../src/main/resources/schema.sql) before deploying the worker. The lab initializes a fresh schema automatically in the local profile only. Existing rows get migration time as a lower bound for their age. Test DDL locking and plan any index rollout separately. The old `ready_messages` index on an existing installation is not rebuilt by `IF NOT EXISTS`.
+
+For a local rollback, stop the new publishers and verify outstanding leases before starting the [original worker](https://github.com/PedroOliveira15/ecs-kafka-enrichment-lab/tree/59f1c307c2336e0268ed1063558d984514ac8dc8). Retain the additive columns and allow 45 s for old leases to expire. Avoid mixing versions because the original publisher does not check attempt numbers. Never clear publication markers to speed up recovery. Verify downstream effects by business key.
+
+The Compose exercises use synthetic data, a single broker and disposable storage. No AWS services, production credentials or public metrics endpoints are required.

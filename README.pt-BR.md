@@ -4,11 +4,13 @@
 
 [![ECS Kafka CI](https://github.com/PedroOliveira15/ecs-kafka-enrichment-lab/actions/workflows/verify.yml/badge.svg?branch=main&event=push)](https://github.com/PedroOliveira15/ecs-kafka-enrichment-lab/actions/workflows/verify.yml)
 
-O que acontece quando a API de inventário falha depois que o consumidor Kafka já salvou uma leitura? Este serviço em **Kotlin e Spring Boot** repete a consulta, preserva a medição original e publica o resultado por meio de uma tabela de saída no PostgreSQL. Java 21 define o contrato do evento. O Terraform descreve a infraestrutura no ECS Fargate.
+Como processar uma rajada de leituras rapidamente e reduzir as consultas ao banco quando a fila está vazia? Este serviço em **Kotlin e Spring Boot** recebe eventos Kafka, consulta um inventário por HTTP e grava o resultado no PostgreSQL. O publicador lê a tabela de saída (outbox) e envia os dados enriquecidos ao Kafka. Java 21 define o contrato. O Terraform descreve o destino no ECS Fargate.
 
-**Resultado local** · Um broker Kafka real recebeu um evento, uma repetição idêntica e outra com dados conflitantes. A API simulada respondeu 503 e depois 200. O PostgreSQL manteve **uma leitura** e o Kafka recebeu **um evento enriquecido** e uma referência ao conflito.
+**Resultado local** · A mediana dos p95 caiu de **28,941 s para 884 ms**. O número de consultas de reserva com a fila vazia caiu de **120 para 60 por minuto**. A versão com intervalo fixo de 50 ms fez 1.177. Cada versão produziu **180 saídas únicas para 198 entradas**. Cada lote de teste tinha 60 IDs novos e seis repetições idênticas.
 
-[Consumidor](src/main/kotlin/dev/pedro/network/ReadingConsumer.kt) · [Publicador](src/main/kotlin/dev/pedro/network/OutboxPublisher.kt) · [Evidências](docs/verification.md) · [Limites de segurança](SECURITY.md)
+[Medição e dados brutos](docs/benchmark.md) · [Guia operacional](docs/operations.md) · [Evidências da integração](docs/verification.md) · [Limites de segurança](SECURITY.md)
+
+O [publicador](src/main/kotlin/dev/pedro/network/OutboxPublisher.kt) reserva até **16 linhas** de uma vez. Após um lote bem-sucedido, espera 5 ms. Com a fila vazia, aumenta a espera até 1 s. Por isso, a primeira leitura depois de uma pausa pode esperar quase um segundo. Há [testes separados](docs/verification.md) para falha HTTP e reenvio com dados conflitantes.
 
 ```mermaid
 flowchart LR
@@ -16,8 +18,10 @@ flowchart LR
     C -->|1| R["PostgreSQL · leitura"]
     C -->|2| H["API de equipamentos"]
     C -->|3| T["Transação · atualização + outbox"]
-    T --> P["Publicador"]
+    T --> P["Publicador · até 16 por lote"]
     P --> O["network.enriched.v1"]
+    P -.->|Micrometer| M["Prometheus"]
+    M -.-> G["Grafana"]
     C -->|Falha persistente| F["network.failed.v1"]
 ```
 
@@ -41,14 +45,32 @@ docker compose version
 pwsh -NoProfile -NonInteractive -File ./scripts/verify.ps1
 ```
 
-O [script](scripts/verify.ps1) empacota o JAR, executa **16 testes JUnit** e inicia Kafka, PostgreSQL, um [serviço de inventário simulado](fixtures/directory.py) e a aplicação em uma rede Docker privada. Ele verifica as mensagens e as posições finais dos tópicos, consulta o banco e conta as requisições HTTP. Ao sair, remove os próprios contêineres e volumes.
+O [script](scripts/verify.ps1) empacota o JAR, executa **32 testes JUnit** e inicia Kafka, PostgreSQL, um [serviço de inventário simulado](fixtures/directory.py) e a aplicação em uma rede Docker privada. Ele verifica os tópicos, as consultas HTTP e a validade das reservas. O primeiro caso gera uma saída. Uma segunda carga de 34 registros adicionados por SQL testa a publicação em lotes. Ao sair, remove os próprios contêineres e volumes.
 
 ```text
 PASS | API 503 then 200 | 3 Kafka inputs | 1 enriched event | 1 conflict pointer
 PASS | PostgreSQL | 1 reading, 1 published outbox row
+PASS | Metrics | 4 nonempty claims | 1 active lease | bounded labels and GET only
+PASS | Backlog | 16 + 16 + 1 rows | expired lease reclaimed | active lease respected | 35 unique outputs
 ```
 
 Para compilar o código Java e Kotlin e rodar apenas os testes unitários, execute `mvn -B -ntp -C "-DfailIfNoTests=true" clean verify`. Para testar esse pacote com Docker, use `pwsh -NoProfile -File ./scripts/verify.ps1 -SkipBuild`.
+
+### Explore o painel
+
+```sh
+pwsh -NoProfile -File ./scripts/verify.ps1 -Monitoring Explore
+```
+
+Abra a URL temporária do Grafana exibida no terminal. Entre como `lab` com a senha gerada para a execução. Digite `b` no terminal para produzir mais 60 leituras. Pressione Enter sem digitar nada para encerrar e remover o ambiente. Só o Grafana abre uma porta aleatória em `127.0.0.1`. Para verificar os oito painéis e as 14 consultas sem interação, use `-Monitoring Check`, como no CI.
+
+### Confira os resultados de desempenho
+
+```sh
+pwsh -NoProfile -File ./scripts/compare.ps1
+```
+
+O comando confere as 540 linhas medidas e os resumos sem iniciar o Docker. Para gerar dados novos, use um clone Git completo e execute os três comandos do [roteiro de medição](docs/benchmark.md#reproduce-the-experiment). Os tempos variam conforme a máquina. O CI verifica os cálculos publicados e o comportamento do serviço sem impor um tempo fixo ao executor.
 
 ## 3. Verifique a infraestrutura
 
@@ -73,6 +95,6 @@ O resultado esperado é **6 passed, 0 failed**. O [serviço Fargate](infra/worke
 
 1. O [contrato em Java](src/main/java/dev/pedro/network/Reading.java) valida os dados, normaliza o equipamento para `ONT-07` e mantém a chave `evt-07`. A regra fictícia classifica latências a partir de 250 ms como `DEGRADED`.
 2. O serviço insere a leitura se o identificador for novo. Uma repetição já concluída dispensa nova consulta à API. Se o mesmo identificador chegar com outro valor, o serviço preserva a primeira leitura e envia tópico, partição e posição ao tópico de falhas após as retentativas.
-3. A consulta HTTP ocorre fora da transação. O serviço atualiza a leitura e grava a [mensagem de saída](src/main/resources/schema.sql) na mesma transação. O publicador reserva a linha, aguarda a confirmação do Kafka e registra a publicação.
+3. A consulta HTTP ocorre fora da transação. O serviço atualiza a leitura e grava a [mensagem de saída](src/main/resources/schema.sql) na mesma transação. O publicador reserva um lote e registra apenas os envios que o Kafka confirmou enquanto a reserva daquela tentativa continua válida.
 
 **Garantia de entrega.** Se o processo cair depois que o Kafka receber a mensagem e antes que o banco registre a confirmação, a entrega pode se repetir. O consumidor precisa deduplicar pelo `eventId`. O [padrão transactional outbox](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html) grava a alteração e a intenção de publicar na mesma transação.

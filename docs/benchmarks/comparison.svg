@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 250" role="img" aria-labelledby="title detail">
+  <title id="title">Kafka outbox latency and idle PostgreSQL calls</title>
+  <desc id="detail">Each series begins at zero. Median burst p95 was 28.941 seconds for the original worker, 3.395 seconds for fixed 50 ms and 0.884 seconds with adaptive batching. Idle claim counts were 120, 1177 and 60 over one minute.</desc>
+  <rect width="920" height="250" rx="16" fill="#0D1728"/>
+  <g font-family="system-ui, -apple-system, Segoe UI, sans-serif" fill="#E9F0FA">
+    <g font-size="15" font-weight="600" fill="#C0D1E6">
+      <text x="26" y="40">Poll policy</text>
+      <text x="200" y="40">Median burst p95</text>
+      <text x="565" y="40">Idle claims in 60 s</text>
+    </g>
+    <path d="M26 57H894M26 211H894" stroke="#314157"/>
+    <g transform="translate(0 88)">
+      <text x="26" y="5" font-size="17" font-weight="500" fill="#E9F0FA">Fixed 500 ms</text>
+      <rect x="200" y="-8" width="230" height="16" rx="3" fill="#213148"/>
+      <rect x="200" y="-8" width="221.88" height="16" rx="3" fill="#A8BCD4"/>
+      <text x="524" y="6" font-size="17" text-anchor="end">28.941 s</text>
+      <rect x="565" y="-8" width="230" height="16" rx="3" fill="#213148"/>
+      <rect x="565" y="-8" width="23.00" height="16" rx="3" fill="#A8BCD4"/>
+      <text x="889" y="6" font-size="17" text-anchor="end">120</text>
+    </g>
+    <g transform="translate(0 137)">
+      <text x="26" y="5" font-size="17" font-weight="500" fill="#E9F0FA">Fixed 50 ms</text>
+      <rect x="200" y="-8" width="230" height="16" rx="3" fill="#213148"/>
+      <rect x="200" y="-8" width="26.03" height="16" rx="3" fill="#81A9ED"/>
+      <text x="524" y="6" font-size="17" text-anchor="end">3.395 s</text>
+      <rect x="565" y="-8" width="230" height="16" rx="3" fill="#213148"/>
+      <rect x="565" y="-8" width="225.59" height="16" rx="3" fill="#81A9ED"/>
+      <text x="889" y="6" font-size="17" text-anchor="end">1,177</text>
+    </g>
+    <g transform="translate(0 186)">
+      <text x="26" y="5" font-size="17" font-weight="700" fill="#43D6B1">Adaptive</text>
+      <rect x="200" y="-8" width="230" height="16" rx="3" fill="#213148"/>
+      <rect x="200" y="-8" width="6.78" height="16" rx="3" fill="#43D6B1"/>
+      <text x="524" y="6" font-size="17" text-anchor="end">0.884 s</text>
+      <rect x="565" y="-8" width="230" height="16" rx="3" fill="#213148"/>
+      <rect x="565" y="-8" width="11.50" height="16" rx="3" fill="#43D6B1"/>
+      <text x="889" y="6" font-size="17" text-anchor="end">60</text>
+    </g>
+    <text x="26" y="236" fill="#AEC4DC" font-size="14">Local Docker experiment   ·   3 bursts of 60 unique IDs per policy   ·   Lower is better on both measures</text>
+  </g>
+</svg>
