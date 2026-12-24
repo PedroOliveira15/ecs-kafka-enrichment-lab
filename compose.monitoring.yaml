@@ -1,0 +1,37 @@
+# Private monitoring stack. compose.explore.yaml can publish only the Grafana loopback port.
+services:
+  prometheus:
+    image: prom/prometheus:v3.13.7@sha256:51c6c8c4b7866c76507995b1a16559e32ea8e96a75f77aba60d681ff40a973b9
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus"]
+    read_only: true
+    user: "65534:65534"
+    tmpfs: ["/prometheus:uid=65534,gid=65534,mode=0700", "/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  grafana:
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
+    user: "472:0"
+    read_only: true
+    tmpfs:
+      - "/var/lib/grafana:uid=472,gid=0,mode=0700"
+      - "/var/log/grafana:uid=472,gid=0,mode=0700"
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      GF_SECURITY_ADMIN_USER: lab
+      GF_SECURITY_ADMIN_PASSWORD: ${LAB_GRAFANA_PASSWORD:?Use scripts/verify.ps1 -Monitoring Explore}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+    volumes:
+      - ./monitoring/datasource.yaml:/etc/grafana/provisioning/datasources/lab.yaml:ro
+      - ./monitoring/provider.yaml:/etc/grafana/provisioning/dashboards/lab.yaml:ro
+      - ./monitoring/outbox.json:/etc/grafana/lab/outbox.json:ro

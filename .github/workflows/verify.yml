@@ -37,11 +37,14 @@ jobs:
           cache-jdk: false
           cache-read-only: ${{ github.event_name != 'push' }}
 
-      - name: Test the event contract and package the Spring Boot worker
+      - name: Recalculate the recorded burst and idle results
+        run: pwsh -NoProfile -NonInteractive -File ./scripts/compare.ps1
+
+      - name: Test the contracts, publisher and backoff policy
         run: mvn -B -ntp -C "-DfailIfNoTests=true" clean verify
 
-      - name: Check HTTP recovery, deduplication and outbox delivery
-        run: pwsh -NoProfile -NonInteractive -File ./scripts/verify.ps1 -SkipBuild
+      - name: Verify recovery, batch boundaries, leases and the Grafana dashboard
+        run: pwsh -NoProfile -NonInteractive -File ./scripts/verify.ps1 -SkipBuild -Monitoring Check
 
   terraform:
     name: Terraform validation and mock plans
