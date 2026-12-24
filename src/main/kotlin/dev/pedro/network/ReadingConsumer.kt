@@ -11,7 +11,8 @@ import tools.jackson.databind.json.JsonMapper
 class ReadingConsumer(
     private val db: JdbcTemplate,
     private val directory: DeviceDirectory,
-    private val transaction: TransactionTemplate
+    private val transaction: TransactionTemplate,
+    private val metrics: WorkerMetrics
 ) {
     private val json = JsonMapper.builder().build()
 
@@ -30,10 +31,18 @@ class ReadingConsumer(
         require(stored["device_id"] == reading.deviceId() && stored["latency_ms"] == reading.latencyMs()) {
             "Event ID reused with different data"
         }
-        if (stored["region"] != null) return
+        if (stored["region"] != null) {
+            metrics.replayed.increment()
+            return
+        }
 
         // The lookup is read-only and can be retried without holding a database connection.
-        val site = directory.lookup(reading.deviceId())
+        val site = try {
+            directory.lookup(reading.deviceId())
+        } catch (failure: Exception) {
+            metrics.lookupFailures.increment()
+            throw failure
+        }
         val payload = json.writeValueAsString(mapOf(
             "eventId" to id, "deviceId" to reading.deviceId(), "status" to reading.status(),
             "latencyMs" to reading.latencyMs(), "team" to site.team, "region" to site.region

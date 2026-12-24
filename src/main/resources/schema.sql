@@ -14,4 +14,9 @@ CREATE TABLE IF NOT EXISTS event_outbox (
     published_at TIMESTAMPTZ
 );
 
-CREATE INDEX IF NOT EXISTS ready_messages ON event_outbox(available_at) WHERE published_at IS NULL;
+-- A pre-existing row gets migration time as a lower bound for its age.
+ALTER TABLE event_outbox ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE event_outbox ADD COLUMN IF NOT EXISTS attempts BIGINT NOT NULL DEFAULT 0;
+
+CREATE INDEX IF NOT EXISTS ready_messages ON event_outbox(available_at, event_id) WHERE published_at IS NULL;
+CREATE INDEX IF NOT EXISTS pending_age ON event_outbox(created_at) WHERE published_at IS NULL;
