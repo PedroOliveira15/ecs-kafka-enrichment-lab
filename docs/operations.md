@@ -28,10 +28,14 @@ Run `pwsh -NoProfile -File ./scripts/verify.ps1 -Monitoring Explore` from the pr
 | `lab_outbox_oldest_seconds` rises with `lab_outbox_pending` | Accepted work is waiting to publish | Compare successful polls to failed polls. Check broker availability and the outbox index. |
 | `lab_outbox_unconfirmed_total` rises | Some leased rows lack a definite reply | Check Kafka acknowledgment times and producer errors. Wait for lease expiry before intervening. |
 | `lab_outbox_stale_total` rises | Acknowledged rows no longer held by this attempt | Check long pauses and database stalls. Inspect downstream deduplication before any replay. |
+| `lab_outbox_confirmation_failures_total` rises | At least one send was acknowledged and its SQL confirmation call threw | Check the marker, attempt and downstream receipt before considering a replay. The transaction outcome can be unknown. |
+| `lab_directory_timeouts_total` rises | The HTTP client reached a connect or request deadline | Compare the change with the change in all directory failures. HTTP status errors alone do not increment this counter. |
 | `lab_directory_failures_total` grows with few pending rows | Enrichment may be failing before the outbox insert | Check the HTTP dependency and the failure topic. The dashboard alone cannot establish input consumer lag. |
 | `lab_readings_quarantined_total` rises | The error handler published a replay pointer | Examine the original record in a controlled environment. Avoid copying payloads into incident reports. |
 
 The histogram measures time from insertion to the SQL marker. The dashboard estimates its p95 since startup. The [benchmark](benchmark.md) uses producer timestamps and exact ranks, so its numbers cover more of the path. A poll failure can also mean a database exception, in which case the worker cannot classify every individual delivery.
+
+The [Spring AI integration](telemetry.md) exports only three aligned scrapes per window. The input group lag is outside this contract. A pending outbox or an isolated 503 cannot justify a specific Kafka lag or directory timeout recommendation.
 
 ## Change and rollback
 

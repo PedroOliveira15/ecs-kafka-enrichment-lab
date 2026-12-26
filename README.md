@@ -10,6 +10,8 @@ How can a telecom worker drain bursts quickly while keeping idle database traffi
 
 **Recovery after a Kafka acknowledgment** · PostgreSQL rolled back the first publication marker. A retry placed the same reading at offsets **35 and 36**. The consumer incremented its counter **once**, even after reading the first offset again. [Inspect all six checkpoints](docs/recovery.md).
 
+**Spring AI triage** · A read-only Prometheus capture feeds the [Incident Triage Lab](https://github.com/PedroOliveira15/incident-triage-evals-lab). It distinguishes quarantined readings from a directory timeout. Post-acknowledgment failures and overlapping signals go directly to human review. [Reproduce the integration](docs/telemetry.md).
+
 [Measurements and raw data](docs/benchmark.md) · [Operating guide](docs/operations.md) · [Integration evidence](docs/verification.md) · [Security boundaries](SECURITY.md)
 
 The [publisher](src/main/kotlin/dev/pedro/network/OutboxPublisher.kt) leases up to **16 rows** per claim. It waits 5 ms after productive work and backs off to 1 s when idle. A fresh reading can therefore wait almost a second after a quiet period. A failed HTTP lookup and a conflicting replay have separate [recovery checks](docs/verification.md).
@@ -25,6 +27,9 @@ flowchart LR
     O -.-> I["Test consumer · receipt + counter"]
     P -.->|Micrometer| M["Prometheus"]
     M -.-> G["Grafana"]
+    M -.-> W["3 scrapes without identifiers"]
+    W -.-> A["Rules or local Spring AI"]
+    A -.-> D["Human review"]
     C -->|Retries exhausted| F["network.failed.v1"]
 ```
 
@@ -48,7 +53,7 @@ docker compose version
 pwsh -NoProfile -NonInteractive -File ./scripts/verify.ps1
 ```
 
-The [script](scripts/verify.ps1) builds the JAR, runs **35 JUnit tests** and starts Kafka, PostgreSQL, a [synthetic directory](fixtures/directory.py) and the packaged worker on a private Docker network. It checks topic offsets, HTTP calls, publication groups and lease expiry. The first case creates one output. A separate SQL fixture adds 34 records to exercise batching. The final check injects two database failures, reopens the consumer and compares `target/recovery.tsv` with the [recorded trace](docs/recovery.tsv). The script removes its own containers and volumes on exit.
+The [script](scripts/verify.ps1) builds the JAR, runs **39 JUnit tests** and starts Kafka, PostgreSQL, a [synthetic directory](fixtures/directory.py) and the packaged worker on a private Docker network. It checks topic offsets, HTTP calls, publication groups and lease expiry. The first case creates one output. A separate SQL fixture adds 34 records to exercise batching. The final check injects two database failures, reopens the consumer and compares `target/recovery.tsv` with the [recorded trace](docs/recovery.tsv). The script removes its own containers and volumes on exit.
 
 ```text
 PASS | API 503 then 200 | 3 Kafka inputs | 1 enriched event | 1 conflict pointer
@@ -60,6 +65,18 @@ PASS | Recovery | 2 Kafka offsets | 1 receipt | 1 counter increment | 0 pending
 ```
 
 To run only the Java and Kotlin build and unit tests, use `mvn -B -ntp -C "-DfailIfNoTests=true" clean verify`. To verify that build with Docker, run `pwsh -NoProfile -File ./scripts/verify.ps1 -SkipBuild`.
+
+### Observe a reading with Spring AI
+
+With both repositories in sibling folders, build the triage JAR and run the integration from this repository. The default uses local rules. The [walkthrough](docs/telemetry.md) also covers Qwen3, the six-window replay and interactive observations.
+
+```sh
+git clone https://github.com/PedroOliveira15/incident-triage-evals-lab.git ../incident-triage-evals-lab
+mvn -f ../incident-triage-evals-lab/pom.xml -B -ntp -C "-DfailIfNoTests=true" clean verify
+pwsh -NoProfile -NonInteractive -File ./scripts/verify.ps1 -Monitoring Check -TriageJar ../incident-triage-evals-lab/target/triage-lab.jar
+```
+
+Skip the clone if you already have the second project. Expect `Observation | rules-v1 | QUARANTINE | DEAD_LETTER | human review required`.
 
 ### Inspect the dashboard
 

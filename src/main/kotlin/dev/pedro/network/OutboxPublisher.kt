@@ -40,7 +40,17 @@ class OutboxPublisher(
         if (batch.isEmpty()) return PollResult.EMPTY
         metrics.claimed(batch.size)
         val acknowledged = sender.acknowledged(batch)
-        val delays = store.confirm(acknowledged)
+        if (acknowledged.isEmpty()) {
+            metrics.delivered(emptyList(), batch.size, 0)
+            return PollResult.FAILURE
+        }
+        val delays = try {
+            store.confirm(acknowledged)
+        } catch (failure: Exception) {
+            // Count the failed call once per batch. The SQL outcome may be unknown.
+            metrics.confirmationFailures.increment()
+            throw failure
+        }
         metrics.delivered(delays, batch.size - acknowledged.size, acknowledged.size - delays.size)
         return if (batch.size == delays.size) PollResult.WORK else PollResult.FAILURE
     }

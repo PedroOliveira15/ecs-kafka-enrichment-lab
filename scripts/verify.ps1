@@ -1,7 +1,9 @@
 #Requires -Version 7.4
 param(
     [switch]$SkipBuild,
-    [ValidateSet('Off','Check','Explore')][string]$Monitoring = 'Off'
+    [ValidateSet('Off','Check','Explore')][string]$Monitoring = 'Off',
+    [string]$TriageJar,
+    [ValidateSet('rules','qwen3')][string]$TriageEngine = 'rules'
 )
 
 Set-StrictMode -Version 3.0
@@ -96,8 +98,15 @@ function Show-Lab {
     Write-Host "Grafana at http://$endpoint/d/ecs-outbox"
     Write-Host "Temporary login for this run only | lab | $env:LAB_GRAFANA_PASSWORD"
     $total = 35
+    $prompt = if ($TriageJar) { 'b = 60 more readings, m = assess latest metrics, Enter = stop' }
+              else { 'Enter b for 60 more readings or Enter to stop and remove the lab' }
     do {
-        $choice = Read-Host 'Enter b for 60 more readings or Enter to stop and remove the lab'
+        $choice = Read-Host $prompt
+        if ($TriageJar -and $choice -eq 'm') {
+            $current = Get-Content -LiteralPath scripts/prometheus_windows.py -Raw |
+                docker @compose exec -T directory python -B -
+            Invoke-MetricObservation $current
+        }
         if ($choice -eq 'b') {
             $prefix = [guid]::NewGuid().ToString('N')
             1..60 | ForEach-Object { $event.Replace('evt-07', "$prefix-$_") } |
@@ -106,13 +115,22 @@ function Show-Lab {
             Wait-ForMarkers $total
             Write-Host "PASS | Interactive burst | $total confirmed events since startup"
         }
-    } while ($choice -eq 'b')
+    } while ($choice -eq 'b' -or ($TriageJar -and $choice -eq 'm'))
 }
 
 if ($env:DOCKER_HOST -and $env:DOCKER_HOST -notmatch '^(npipe|unix):') { throw 'Use local Docker.' }
 $context = docker context show
 $endpoint = docker context inspect $context --format '{{.Endpoints.docker.Host}}'
 if ($endpoint -notmatch '^(npipe|unix):') { throw 'Use local Docker.' }
+
+if ($TriageJar) {
+    if ($Monitoring -eq 'Off') { throw 'Use -Monitoring Check or Explore with -TriageJar.' }
+    $TriageJar = (Resolve-Path -LiteralPath $TriageJar).Path
+    if (!(Test-Path -LiteralPath $TriageJar -PathType Leaf) -or $TriageJar -notlike '*.jar') {
+        throw 'Supply the local triage-lab.jar that you built.'
+    }
+}
+$TriageEngine = $TriageEngine.ToLowerInvariant()
 
 Push-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 $project = 'enrichment-lab-' + [guid]::NewGuid().ToString('N')
@@ -191,7 +209,11 @@ FROM network_reading r FULL JOIN event_outbox o ON o.event_id = r.event_id;
         Get-Content -LiteralPath 'scripts/check_metrics.py' -Raw |
             docker @compose exec -T -e CHECK_DASHBOARD=1 -e LAB_GRAFANA_PASSWORD directory python -B -
     }
-    if ($Monitoring -eq 'Explore') { Show-Lab } else { Test-PostAckRecovery }
+    if ($Monitoring -ne 'Off') { . ./scripts/triage-export.ps1 }
+    if ($Monitoring -eq 'Check') {
+        Test-TriageExport
+    } elseif ($Monitoring -eq 'Explore') { Show-Lab }
+    else { Test-PostAckRecovery }
 } catch {
     if ($started) {
         docker @compose logs --no-color --tail 65 worker directory

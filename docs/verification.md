@@ -8,7 +8,9 @@ The [verification script](../scripts/verify.ps1) starts a fresh Compose project 
 | [Directory safeguards](../src/test/java/dev/pedro/network/DeviceDirectoryTest.java) | 8 passed |
 | [Polling policy](../src/test/kotlin/dev/pedro/network/OutboxPolicyTest.kt) | 7 passed |
 | [Batched Kafka sends](../src/test/kotlin/dev/pedro/network/BatchSenderTest.kt) | 4 passed |
-| [Publisher and metrics](../src/test/kotlin/dev/pedro/network/OutboxPublisherTest.kt) | 5 passed |
+| [Publisher and metrics](../src/test/kotlin/dev/pedro/network/OutboxPublisherTest.kt) | 7 passed |
+| [Worker telemetry](../src/test/kotlin/dev/pedro/network/WorkerMetricsTest.kt) | 2 passed |
+| [Prometheus exporter](../scripts/test_prometheus_windows.py) | 7 Python checks passed |
 | [Downstream receipt validation](../src/test/kotlin/dev/pedro/network/ReadingInboxTest.kt) | 3 passed |
 | [Terraform mock plans](../infra/tests/safety.tftest.hcl) | 6 passed |
 | Docker integration | HTTP recovery, duplicate and conflict handling, leases, batch size, metrics and dashboard queries passed |
@@ -22,6 +24,7 @@ PASS | Backlog | 16 + 16 + 1 rows | expired lease reclaimed | active lease respe
 PASS | Prometheus and Grafana | 8 provisioned panels | 14 queries returned finite values
 PASS | Inbox controls | 2 distinct IDs counted | conflicting ID rejected
 PASS | Recovery | 2 Kafka offsets | 1 receipt | 1 counter increment | 0 pending
+PASS | Prometheus export | 6 windows x 3 scrapes | quarantine and timeout isolated
 ```
 
 ## Input and observations
@@ -43,10 +46,11 @@ The [SQL fixture](../fixtures/backlog.sql) inserts 34 additional outbox rows in 
 3. The script expired the held lease and checked the complete set of **35 distinct IDs** and the final Kafka offset. A single worker ran the scenario. The lease conflict was injected, without a second live process.
 4. In monitoring mode the [probe](../scripts/check_metrics.py) logged in through the private Grafana API, verified the provisioned dashboard, checked that Prometheus saw 35 confirmations and zero outstanding rows, and executed all 14 panel expressions.
 5. In the default and CI modes, the [recovery probe](../src/test/kotlin/dev/pedro/network/RecoveryProbe.kt) sends one more reading at input offset 3. It verifies the [six checkpoints](recovery.tsv) against the live Kafka group and SQL state. The two new publications raise the enriched log end to 37, with 36 confirmed outbox rows. Two independent control IDs go straight to the example consumer and leave Kafka offsets unchanged.
+6. In `Check` mode, a read-only [collector](../scripts/prometheus_windows.py) follows the worker across recovery and two additional scenarios. Twelve conflicting inputs produce twelve more quarantine pointers. The slow device directory then causes three request timeouts and one more pointer. The [six-window capture](telemetry.md) distinguishes current changes from old totals. The previous offset assertions are made before this extra traffic.
 
 In the separate interactive exercise, pressing `b` sent 60 additional readings through Kafka. The database moved from 35 to 95 confirmed events. Closing the prompt removed the temporary dashboard and the Compose project.
 
-The total of **35 JUnit tests and 6 Terraform tests** excludes these integration checks, the three CSV validations and the measured traffic. Unit tests simulate failed futures, a synchronous send failure, an exhausted budget, a stale marker and a failed confirmation transaction. The integration test does not force a crash at a specific instruction.
+The total of **39 JUnit tests, 7 Python tests and 6 Terraform tests** excludes these integration checks, the three CSV validations and the measured traffic. Unit tests simulate failed futures, a synchronous send failure, an exhausted budget, a stale marker and a failed confirmation transaction. The integration test does not force a crash at a specific instruction.
 
 The Terraform checks cover private networking, zero tasks, non-root execution, secret references, pinned image digests, HTTPS, PostgreSQL certificate verification and subnet count. No broker failover, crash during publication or real AWS permissions were tested.
 

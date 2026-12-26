@@ -40,7 +40,7 @@ class ReadingConsumer(
         val site = try {
             directory.lookup(reading.deviceId())
         } catch (failure: Exception) {
-            metrics.lookupFailures.increment()
+            metrics.lookupFailed(failure)
             throw failure
         }
         val payload = json.writeValueAsString(mapOf(

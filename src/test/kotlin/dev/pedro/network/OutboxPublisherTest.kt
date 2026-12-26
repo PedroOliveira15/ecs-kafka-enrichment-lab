@@ -48,6 +48,7 @@ class OutboxPublisherTest {
         publisher.run()
         assertThat(store.confirmed).containsExactly(Lease("reading-B", "private-content", 2))
         assertThat(registry.get("lab.outbox.unconfirmed").counter().count()).isOne()
+        assertThat(metrics.confirmationFailures.count()).isZero()
         assertThat(policy.delayMs).isEqualTo(1000)
     }
 
@@ -56,7 +57,27 @@ class OutboxPublisherTest {
         store.expired = true
         publisher.run()
         assertThat(registry.get("lab.outbox.stale").counter().count()).isEqualTo(2.0)
+        assertThat(metrics.confirmationFailures.count()).isZero()
         assertThat(registry.get("lab.outbox.delivery").timer().count()).isZero()
+        assertThat(policy.delayMs).isEqualTo(1000)
+    }
+
+    @Test
+    fun `claim errors are separate from confirmation failures`() {
+        store.rejectClaim = true
+        publisher.run()
+        assertThat(store.confirmCalls).isZero()
+        assertThat(registry.get("lab.outbox.polls").tag("result", "failure").counter().count()).isOne()
+        assertThat(metrics.confirmationFailures.count()).isZero()
+    }
+
+    @Test
+    fun `a batch without acknowledgments never attempts confirmation`() {
+        acknowledged.clear()
+        publisher.run()
+        assertThat(store.confirmCalls).isZero()
+        assertThat(registry.get("lab.outbox.unconfirmed").counter().count()).isEqualTo(2.0)
+        assertThat(metrics.confirmationFailures.count()).isZero()
         assertThat(policy.delayMs).isEqualTo(1000)
     }
 
@@ -66,9 +87,13 @@ class OutboxPublisherTest {
         publisher.run()
         assertThat(registry.get("lab.outbox.polls").tag("result", "failure").counter().count()).isOne()
         assertThat(registry.get("lab.outbox.delivery").timer().count()).isZero()
+        assertThat(metrics.confirmationFailures.count()).isOne()
+        assertThat(registry.scrape()).contains("lab_outbox_confirmation_failures_total 1")
+            .doesNotContain("reading-A", "reading-B", "private-content")
         store.unavailable = false
         publisher.run()
         assertThat(registry.get("lab.outbox.delivery").timer().count()).isEqualTo(2)
+        assertThat(metrics.confirmationFailures.count()).isOne()
         assertThat(policy.delayMs).isEqualTo(5)
     }
 
@@ -80,10 +105,14 @@ class OutboxPublisherTest {
         )
         var confirmed = emptyList<Lease>()
         var expired = false
+        var rejectClaim = false
         var unavailable = false
         var confirmCalls = 0
 
-        override fun claim(limit: Int) = queue.take(limit)
+        override fun claim(limit: Int): List<Lease> {
+            check(!rejectClaim)
+            return queue.take(limit)
+        }
 
         override fun confirm(acknowledged: List<Lease>): List<Duration> {
             confirmCalls++

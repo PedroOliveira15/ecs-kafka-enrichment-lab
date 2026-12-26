@@ -14,6 +14,10 @@ The demo uses Docker on a trusted local machine. Users with access to the Docker
 
 The [recovery fixture](src/test/resources/recovery.sql) uses database triggers and a short-lived local counter to simulate failures. Only the test process mounts `target/test-classes`, read-only. The verification script checks the worker JAR for the test classes and SQL fixtures before starting the stack. Run this test only on the disposable Compose stack. The committed trace contains stage names, offsets, flags and counts. The sample inbox retains synthetic JSON for conflict checks. Define retention and data access rules before adapting this design to real traffic.
 
+## Optional metric observation
+
+The [exporter](scripts/prometheus_windows.py) has a fixed query and a single internal HTTP destination. It never forwards labels, credentials, raw messages or arbitrary instructions. Only pass a local triage JAR that you built and reviewed. That optional process runs as the current host user. The verifier removes the two temporary Compose passwords from its environment. Keep local inference on loopback and use synthetic fixtures. Every output is advisory. No model can invoke administrative operations through the lab.
+
 ## Segurança
 
 O perfil local usa uma rede Docker interna, sem portas publicadas. A senha do banco é temporária. HTTP e Kafka sem TLS ficam restritos à demonstração. Fora desse ambiente, a API exige HTTPS e respostas JSON com tamanho declarado de até 4 KiB. O cliente recusa redirecionamentos. O tópico de falha guarda apenas a referência para reprocessamento.
@@ -23,3 +27,5 @@ Um ambiente real exige revisão da conta, rede privada com saída restrita, cert
 O perfil local habilita somente `GET /metrics` na rede privada do serviço. O modo `Check` não publica portas. No modo `Explore`, apenas o Grafana recebe uma segunda rede e uma porta temporária em `127.0.0.1`. O script gera uma senha de administrador por execução. Evite compartilhar a tela com essa senha. Quem controla o Docker pode consultar as variáveis dos contêineres. Use apenas uma máquina local de confiança e dados sintéticos.
 
 O [teste de recuperação](docs/recovery.pt-BR.md) usa gatilhos SQL apenas no PostgreSQL descartável do Compose. Só o processo de teste monta `target/test-classes` para leitura. O script verifica se o JAR do worker exclui as classes de teste e os arquivos SQL da demonstração antes de iniciar os contêineres. A tabela de recebimentos guarda o JSON sintético para identificar conflitos. A evidência pública usa somente nomes de etapas, offsets, indicadores e contagens.
+
+O exportador consulta o Prometheus na rede privada e descarta rótulos, identificadores e conteúdo de mensagens. O JAR opcional roda com a sua conta local. Use apenas o artefato que você compilou e revisou. O script retira as senhas temporárias do ambiente do JAR. As sugestões precisam de revisão humana e não executam ações.

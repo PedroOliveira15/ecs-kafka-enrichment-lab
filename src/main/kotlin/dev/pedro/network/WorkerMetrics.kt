@@ -1,9 +1,11 @@
 package dev.pedro.network
 
+import io.micrometer.core.instrument.Counter
 import io.micrometer.core.instrument.DistributionSummary
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.core.instrument.Timer
 import org.springframework.stereotype.Component
+import java.net.http.HttpTimeoutException
 import java.time.Duration
 import java.util.Locale
 
@@ -24,10 +26,22 @@ class WorkerMetrics(registry: MeterRegistry, policy: OutboxPolicy) {
     private val stale = registry.counter("lab.outbox.stale")
     val replayed = registry.counter("lab.readings.replayed")
     val quarantined = registry.counter("lab.readings.quarantined")
-    val lookupFailures = registry.counter("lab.directory.failures")
+    val confirmationFailures = Counter.builder("lab.outbox.confirmation.failures")
+        .description("Failed outbox confirmation calls after at least one Kafka acknowledgment")
+        .register(registry)
+    private val lookupFailures = registry.counter("lab.directory.failures")
+    private val lookupTimeouts = Counter.builder("lab.directory.timeouts")
+        .description("Directory lookups that exceeded the HTTP client connect or request deadline")
+        .register(registry)
 
     init {
         registry.gauge("lab.outbox.delay.seconds", policy) { it.delayMs / 1000.0 }
+    }
+
+    fun lookupFailed(failure: Exception) {
+        lookupFailures.increment()
+        // HttpConnectTimeoutException is a subtype. HTTP status errors are not client timeouts.
+        if (failure is HttpTimeoutException) lookupTimeouts.increment()
     }
 
     fun poll(result: PollResult) = polls.getValue(result).increment()

@@ -40,6 +40,8 @@ def scrape():
         "lab_readings_replayed_total": 1,
         "lab_readings_quarantined_total": 1,
         "lab_directory_failures_total": 1,
+        "lab_directory_timeouts_total": 0,
+        "lab_outbox_confirmation_failures_total": 0,
         "lab_outbox_unconfirmed_total": 0,
         "lab_outbox_stale_total": 0,
     }

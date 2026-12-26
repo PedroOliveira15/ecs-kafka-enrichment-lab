@@ -10,6 +10,8 @@ Como processar uma rajada de leituras rapidamente e reduzir as consultas ao banc
 
 **Recuperação após o aceite do Kafka** · O PostgreSQL desfez a primeira confirmação de publicação. Na nova tentativa, uma leitura apareceu nos offsets **35 e 36**. O consumidor registrou **um único incremento**, mesmo ao reler o primeiro offset. [Veja as seis etapas e os dados do teste](docs/recovery.pt-BR.md).
 
+**Triagem com Spring AI** · O Prometheus distingue uma leitura em quarentena de um timeout no inventário. O [laboratório de triagem](https://github.com/PedroOliveira15/incident-triage-evals-lab) avalia os dados com regras locais ou com Qwen3 no Ollama. A falha de confirmação no PostgreSQL e sinais conflitantes seguem para revisão humana sem chamar o modelo. [Veja como reproduzir](docs/telemetry.md#guia-em-português).
+
 [Medição e dados brutos](docs/benchmark.md) · [Guia operacional](docs/operations.md) · [Evidências da integração](docs/verification.md) · [Limites de segurança](SECURITY.md)
 
 O [publicador](src/main/kotlin/dev/pedro/network/OutboxPublisher.kt) reserva até **16 linhas** de uma vez. Após um lote bem-sucedido, espera 5 ms. Com a fila vazia, aumenta a espera até 1 s. Por isso, a primeira leitura depois de uma pausa pode esperar quase um segundo. Há [testes separados](docs/verification.md) para falha HTTP e reenvio com dados conflitantes.
@@ -25,6 +27,9 @@ flowchart LR
     O -.-> I["Consumidor de teste · recibo + contador"]
     P -.->|Micrometer| M["Prometheus"]
     M -.-> G["Grafana"]
+    M -.-> W["3 coletas sem identificadores"]
+    W -.-> A["Regras ou Spring AI local"]
+    A -.-> D["Revisão humana"]
     C -->|Falha persistente| F["network.failed.v1"]
 ```
 
@@ -48,7 +53,7 @@ docker compose version
 pwsh -NoProfile -NonInteractive -File ./scripts/verify.ps1
 ```
 
-O [script](scripts/verify.ps1) empacota o JAR, executa **35 testes JUnit** e inicia Kafka, PostgreSQL, um [serviço de inventário simulado](fixtures/directory.py) e a aplicação em uma rede Docker privada. Ele verifica os tópicos, as consultas HTTP e a validade das reservas. O primeiro caso gera uma saída. Uma segunda carga de 34 registros adicionados por SQL testa a publicação em lotes. Por fim, o teste de recuperação força duas falhas no banco, reabre o consumidor e compara o arquivo `target/recovery.tsv` com [a evidência publicada](docs/recovery.tsv). O script remove os contêineres e volumes que criou.
+O [script](scripts/verify.ps1) empacota o JAR, executa **39 testes JUnit** e inicia Kafka, PostgreSQL, um [serviço de inventário simulado](fixtures/directory.py) e a aplicação em uma rede Docker privada. Ele verifica os tópicos, as consultas HTTP e a validade das reservas. O primeiro caso gera uma saída. Uma segunda carga de 34 registros adicionados por SQL testa a publicação em lotes. Por fim, o teste de recuperação força duas falhas no banco, reabre o consumidor e compara o arquivo `target/recovery.tsv` com [a evidência publicada](docs/recovery.tsv). O script remove os contêineres e volumes que criou.
 
 ```text
 PASS | API 503 then 200 | 3 Kafka inputs | 1 enriched event | 1 conflict pointer
@@ -60,6 +65,18 @@ PASS | Recovery | 2 Kafka offsets | 1 receipt | 1 counter increment | 0 pending
 ```
 
 Para compilar o código Java e Kotlin e rodar apenas os testes unitários, execute `mvn -B -ntp -C "-DfailIfNoTests=true" clean verify`. Para testar esse pacote com Docker, use `pwsh -NoProfile -File ./scripts/verify.ps1 -SkipBuild`.
+
+### Observe uma leitura com o Spring AI
+
+Com os dois repositórios em pastas vizinhas, compile o JAR de triagem e rode a integração na raiz deste projeto. A execução padrão usa regras locais. O [guia em português](docs/telemetry.md#guia-em-português) também mostra como usar o Qwen3, inspecionar as seis janelas do Prometheus e consultar o painel interativamente.
+
+```sh
+git clone https://github.com/PedroOliveira15/incident-triage-evals-lab.git ../incident-triage-evals-lab
+mvn -f ../incident-triage-evals-lab/pom.xml -B -ntp -C "-DfailIfNoTests=true" clean verify
+pwsh -NoProfile -NonInteractive -File ./scripts/verify.ps1 -Monitoring Check -TriageJar ../incident-triage-evals-lab/target/triage-lab.jar
+```
+
+Se já tiver o segundo projeto, pule o comando de clone. Espere `Observation | rules-v1 | QUARANTINE | DEAD_LETTER | human review required`.
 
 ### Explore o painel
 
