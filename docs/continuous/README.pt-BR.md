@@ -37,7 +37,7 @@ A mediana do intervalo observado até a nova posse foi de 46,649 s. A espera adi
 
 ## Como validar a integridade?
 
-Antes de medir, o ensaio aquece as quatro partições e confere quatro efeitos excluídos das contagens. A primeira consulta HTTP retorna 503 e a retentativa tem sucesso. Em seguida, a sonda isola `fail-0001`. A primeira cópia já chegou ao consumidor de saída quando o teste encerra o publicador antes da confirmação no PostgreSQL. O script selecionou o publicador que chegou à barreira. Nas três quedas arquivadas foi a `worker-a`, então esta série cobre apenas um sentido da transferência.
+Antes de medir, o ensaio aquece as quatro partições e confere quatro efeitos excluídos das contagens. A primeira consulta HTTP retorna 503 e a retentativa tem sucesso. Em seguida, a sonda isola `fail-0001`. A primeira cópia já chegou ao consumidor de saída quando o teste encerra o publicador antes da confirmação no PostgreSQL. O script selecionou o publicador que chegou à barreira. Nas três quedas iniciais foi a `worker-a`, então esta série cobre apenas um sentido da transferência.
 
 A cada meio segundo, o produtor envia uma nova leitura por partição. A cada dez ciclos, repete as quatro primeiras daquele bloco. Cada execução contém uma leitura isolada, 720 leituras novas em 90 segundos e 72 reenvios idênticos. A semente é `4217`.
 
@@ -84,12 +84,24 @@ A sonda consulta as posições a cada 500 ms. O verificador exige 95% das janela
 
 </details>
 
+## E se a outra réplica parar?
+
+Repeti o guia de um par em um [clone limpo da revisão 2182ab55](https://github.com/PedroOliveira15/ecs-kafka-enrichment-lab/tree/2182ab55888db0b0f491dbc0238240fe92355838). Desta vez, a `worker-b` publicou a leitura que acionou a interrupção. Quando ela parou, a `worker-a` assumiu P2 e P3. **O atraso passou de P0 e P1 para P2 e P3.** O [par adicional](reproduction.json) ficou fora do gráfico e das medianas dos três pares iniciais.
+
+| Partições | IDs | p95 no controle | p95 com queda | Pico de atraso por partição |
+| --- | ---: | ---: | ---: | ---: |
+| P2 + P3 · transferidas | 176 | 0,197 s | 42,601 s | 99 / 100 |
+| P0 + P1 · mantidas | 176 | 0,198 s | 0,409 s | 1 / 1 |
+
+Cada partição recebeu 88 IDs novos durante a recuperação observada. A sonda observou a réplica ativa com todas as quatro partições após 43,952 s. A queda gerou 722 saídas e 721 incrementos, um por ID. As duas execuções terminaram com atraso zero. O teste identifica o publicador durante a execução, então qualquer uma das réplicas pode ser interrompida em outra rodada. Este par cobre o sentido inverso. Uma única repetição é insuficiente para comparar o desempenho dos dois sentidos.
+
 ## Como executar
 
 [Baixe e prepare o projeto](../../README.pt-BR.md#1-baixe-o-projeto). Na raiz, estes comandos exigem apenas Python 3.10 ou superior. No Windows, use `python` ou o caminho do executável se necessário.
 
 ```sh
 python3 -B scripts/check_continuous.py docs/continuous/results.json
+python3 -B scripts/check_continuous.py docs/continuous/reproduction.json --pairs 1
 python3 -B scripts/plot_continuous.py docs/continuous/results.json --check docs/continuous/traffic.svg
 ```
 
@@ -105,6 +117,6 @@ Espere `PASS | Continuous traffic | 3 matched pairs` e abra `target/traffic.svg`
 
 ## Ambiente e limites
 
-Medições de 26 de dezembro de 2026 UTC, na [revisão 74e41faf](https://github.com/PedroOliveira15/ecs-kafka-enrichment-lab/tree/74e41faf2036f8e51887554557de6469fccb8f0a). A versão publicada também valida a cobertura das amostras e só promove o arquivo final depois da última verificação. A carga e a sonda são as mesmas. O [teste anterior](../failover/README.md) permanece independente.
+Medi os três pares iniciais em 26 de dezembro de 2026 UTC, na [revisão 74e41faf](https://github.com/PedroOliveira15/ecs-kafka-enrichment-lab/tree/74e41faf2036f8e51887554557de6469fccb8f0a). A versão publicada também valida a cobertura das amostras e só promove o arquivo final depois da última verificação. A carga e a sonda são as mesmas. O [teste anterior](../failover/README.md) permanece independente.
 
 Usei JDK 21.0.2, Maven 3.9.11, PowerShell 7.7.0 e Python 3.12.16. O Docker 29.9.3 com Compose 5.7.1 informou 16 CPUs virtuais e 15,6 GiB. A [configuração local](../../compose.yaml) inclui um broker Kafka 4.4.0, PostgreSQL 17.12 e uma API HTTP simulada. Em cada par, o controle veio antes da queda. Os tempos incluem a própria sonda. Este ensaio local não estabelece prazo de recuperação no ECS, disponibilidade em produção nem tolerância a falhas do broker. Nenhum recurso da AWS foi provisionado e nenhum modelo foi chamado.

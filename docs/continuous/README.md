@@ -39,7 +39,7 @@ The median observed ownership interval was 46.649 s. The median additional wait 
 
 ## What prevented a false pass?
 
-Each run warmed up all four input partitions and applied four excluded readings. The first HTTP request returned 503 and the retry succeeded. The test then isolated `fail-0001`. The output consumer committed its first effect before the timed stream started. Only a publisher holding the live, unconfirmed first attempt could reach the crash gate. The host checked the local Docker endpoint, project, label, name, full container ID and exit status. The gate selected the publisher dynamically. It happened to be `worker-a` in all three archived crashes, so this series exercises a single direction of takeover.
+Each run warmed up all four input partitions and applied four excluded readings. The first HTTP request returned 503 and the retry succeeded. The test then isolated `fail-0001`. The output consumer committed its first effect before the timed stream started. Only a publisher holding the live, unconfirmed first attempt could reach the crash gate. The host checked the local Docker endpoint, project, label, name, full container ID and exit status. The gate selected the publisher dynamically. It happened to be `worker-a` in all three original crashes, so this series exercises a single direction of takeover.
 
 At each of 180 half-second ticks the producer offered four new readings, one per partition. Every tenth tick also repeated the first four IDs of the block. All runs used seed `4217`, the same schedule and an independent, bounded producer. The consumer read outputs continuously without joining the workers' input group.
 
@@ -86,12 +86,24 @@ Times are seconds. The control column uses matched IDs. The remaining latency co
 
 </details>
 
+## What if the other worker stops?
+
+I repeated the one-pair guide in a [clean clone of 2182ab55](https://github.com/PedroOliveira15/ecs-kafka-enrichment-lab/tree/2182ab55888db0b0f491dbc0238240fe92355838). This time `worker-b` published the interrupted reading. When it stopped, `worker-a` took over P2 and P3. **The delay moved from P0 and P1 to P2 and P3.** The [additional pair](reproduction.json) is separate from the three pairs in the chart and the headline medians.
+
+| Partitions | IDs | Control p95 | Crash p95 | Peak lag per partition |
+| --- | ---: | ---: | ---: | ---: |
+| P2 + P3 · reassigned | 176 | 0.197 s | 42.601 s | 99 / 100 |
+| P0 + P1 · retained | 176 | 0.198 s | 0.409 s | 1 / 1 |
+
+Each partition received 88 new IDs during the observed recovery interval. The probe first observed the survivor with all four partitions after 43.952 s. The crash produced 722 outputs and 721 increments, one per ID. Both runs finished at zero lag. The gate selects the publisher at runtime, so another run may stop either worker. One additional pair checks the other direction without establishing equal performance in both directions.
+
 ## Reproduce
 
 Follow [download and setup](../../README.md#1-download-the-project). With Python 3.10+ alone, run these commands from the repository root. On Windows, use `python` or your Python executable if needed.
 
 ```sh
 python3 -B scripts/check_continuous.py docs/continuous/results.json
+python3 -B scripts/check_continuous.py docs/continuous/reproduction.json --pairs 1
 python3 -B scripts/plot_continuous.py docs/continuous/results.json --check docs/continuous/traffic.svg
 ```
 
@@ -107,6 +119,6 @@ Expect `PASS | Continuous traffic | 3 matched pairs`. Open the SVG in a browser.
 
 ## Scope
 
-Recorded locally on 26 Dec 2026 UTC at [74e41faf](https://github.com/PedroOliveira15/ecs-kafka-enrichment-lab/tree/74e41faf2036f8e51887554557de6469fccb8f0a). The published verifier additionally checks sampling coverage and the host promotes only complete results. The underlying workload and probe are unchanged. The original [quiet failover study](../failover/README.md) remains separate.
+I recorded the three original pairs locally on 26 Dec 2026 UTC at [74e41faf](https://github.com/PedroOliveira15/ecs-kafka-enrichment-lab/tree/74e41faf2036f8e51887554557de6469fccb8f0a). The published verifier additionally checks sampling coverage and the host promotes only complete results. The underlying workload and probe are unchanged. The original [quiet failover study](../failover/README.md) remains separate.
 
 The build used JDK 21.0.2, Maven 3.9.11, PowerShell 7.7.0 and Python 3.12.16. Docker 29.9.3 with Compose 5.7.1 reported 16 virtual CPUs and 15.6 GiB. The [pinned images](../../compose.yaml) ran one Kafka 4.4.0 broker, PostgreSQL 17.12 and a synthetic HTTP service. Trials were ordered control then crash. Timing includes client overhead and observer polling. This small sample cannot establish a production SLO, ECS recovery time or broker availability. No AWS resources or model calls were involved.

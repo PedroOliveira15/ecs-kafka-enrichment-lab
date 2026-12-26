@@ -40,6 +40,8 @@ The receipt and counter share one transaction. A unique effect depends on retain
 
 Across [the three recorded pairs](../continuous/README.md), the median p95 for matched IDs on reassigned partitions rose from 0.413 s in the controls to 45.062 s during the crashes. The retained partitions stayed at 0.411 s during the crashes. In each run the original output had already reached the downstream inbox before the incident. Waiting for the sentinel to be published again would measure a different problem.
 
+In a [separate run from a clean clone](../continuous/README.md#what-if-the-other-worker-stops), the other worker stopped. The high-latency group moved from P0 and P1 to P2 and P3 with the change in ownership. This second direction is a cross-check. It is excluded from the three-pair medians.
+
 Check input ownership and committed positions first when only the reassigned partitions are delayed. The median additional wait for downstream effects at the frozen cutoff was 1.625 s after observed takeover. Keep the current timeouts and lease until a separate experiment can compare faster detection with false evictions and replay risk. The [operator guide](../operations.md#a-reading-is-late-during-worker-recovery) explains which evidence to collect.
 
 ## Reversal

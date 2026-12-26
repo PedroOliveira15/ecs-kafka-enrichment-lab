@@ -46,6 +46,7 @@ jobs:
       - name: Recheck the continuous workload, matched IDs and chart
         run: |
           python3 -B scripts/check_continuous.py docs/continuous/results.json --summary "$RUNNER_TEMP/continuous-summary.json"
+          python3 -B scripts/check_continuous.py docs/continuous/reproduction.json --pairs 1
           cmp docs/continuous/summary.json "$RUNNER_TEMP/continuous-summary.json"
           python3 -B scripts/plot_continuous.py docs/continuous/results.json --check docs/continuous/traffic.svg
 

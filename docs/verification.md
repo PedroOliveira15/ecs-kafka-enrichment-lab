@@ -21,6 +21,7 @@ The [verification script](../scripts/verify.ps1) starts a fresh Compose project 
 | [Chart generation and missing data](../scripts/test_plot_continuous.py) | 3 Python tests passed |
 | [Host safety](../scripts/test-failover-safety.ps1) | 7 simulated cases. All six refusal paths sent zero signals. |
 | [Continuous traffic](continuous/README.md) | Three healthy controls and three worker exits. Each run reconciled 721 IDs and ended at zero lag. |
+| [Opposite worker exit](continuous/README.md#what-if-the-other-worker-stops) | A separate control and crash in a clean clone. The delay moved to P2 and P3. Each ID still incremented the counter once. |
 | [Two-worker recovery](failover/README.md) | Three control and three crash runs. All four input partitions caught up in each run. |
 | Docker integration | HTTP recovery, duplicate and conflict handling, leases, batch size, metrics and dashboard queries passed |
 | [Post-acknowledgment recovery](recovery.md) | Kafka offsets 35 and 36, one receipt, one increment and zero pending entries |
@@ -61,7 +62,7 @@ In the separate interactive exercise, pressing `b` sent 60 additional readings t
 
 The **92 tests** include **53 JUnit, 33 Python and 6 Terraform mock tests**. The seven PowerShell safety checks, live Docker runs, chart and CSV comparisons are tracked separately. Unit tests simulate failed futures, a synchronous send failure, an exhausted budget, a stale marker and a failed confirmation transaction. The separate [worker crash experiment](failover/README.md) stops one publisher between the Kafka acknowledgment and SQL confirmation. It reuses the same packaged service and leaves the lease clock untouched.
 
-The [continuous scenario](continuous/README.md) keeps the input schedule independent of the worker. The [second decision record](adr/0002-continuous-traffic.md) explains how the probe separates the first committed effect of a fresh reading from recovery of the interrupted publication. CI compares a newly calculated summary and SVG with the recorded files. A live pair exercises the same invariants without requiring a particular latency.
+The [continuous scenario](continuous/README.md) keeps the input schedule independent of the worker. The [second decision record](adr/0002-continuous-traffic.md) explains how the probe separates the first committed effect of a fresh reading from recovery of the interrupted publication. CI compares a newly calculated summary and SVG with the recorded files and verifies the opposite worker exit separately. A live pair exercises the same invariants without requiring a particular latency.
 
 The Terraform checks cover private networking, zero tasks, non-root execution, secret references, pinned image digests, HTTPS, PostgreSQL certificate verification and subnet count. Broker failover and real AWS permissions remain outside these checks.
 
