@@ -1,0 +1,355 @@
+rule_files:
+  - rules.yml
+evaluation_interval: 1s
+
+tests:
+  # P0 is at the exact 10-record threshold. P1 catches up one scrape later.
+  # P2 is slow but committing. P3 has idle backlog. Ownership is intentionally absent.
+  - name: Two partitions stall and recover independently
+    interval: 5s
+    input_series:
+      - series: 'up{job="partition-observer",instance="partition-observer:9405"}'
+        values: '1x6'
+      - series: 'lab_kafka_snapshot_up{job="partition-observer",instance="partition-observer:9405"}'
+        values: '1x6'
+      - series: 'lab_kafka_sample_timestamp_seconds{job="partition-observer",instance="partition-observer:9405"}'
+        values: '0+5x6'
+      - series: 'lab_kafka_end_offset{job="partition-observer",instance="partition-observer:9405",partition="0"}'
+        values: '0 4 10 16 20 24 30'
+      - series: 'lab_kafka_committed_offset{job="partition-observer",instance="partition-observer:9405",partition="0"}'
+        values: '0 0 0 16 20 24 30'
+      - series: 'lab_kafka_lag_records{job="partition-observer",instance="partition-observer:9405",partition="0"}'
+        values: '0 4 10 0 0 0 0'
+      - series: 'lab_kafka_end_offset{job="partition-observer",instance="partition-observer:9405",partition="1"}'
+        values: '10+8x6'
+      - series: 'lab_kafka_committed_offset{job="partition-observer",instance="partition-observer:9405",partition="1"}'
+        values: '10 10 10 10 42 50 58'
+      - series: 'lab_kafka_lag_records{job="partition-observer",instance="partition-observer:9405",partition="1"}'
+        values: '0 8 16 24 0 0 0'
+      - series: 'lab_kafka_end_offset{job="partition-observer",instance="partition-observer:9405",partition="2"}'
+        values: '0+8x6'
+      - series: 'lab_kafka_committed_offset{job="partition-observer",instance="partition-observer:9405",partition="2"}'
+        values: '0+2x6'
+      - series: 'lab_kafka_lag_records{job="partition-observer",instance="partition-observer:9405",partition="2"}'
+        values: '0+6x6'
+      - series: 'lab_kafka_end_offset{job="partition-observer",instance="partition-observer:9405",partition="3"}'
+        values: '50x6'
+      - series: 'lab_kafka_committed_offset{job="partition-observer",instance="partition-observer:9405",partition="3"}'
+        values: '21x6'
+      - series: 'lab_kafka_lag_records{job="partition-observer",instance="partition-observer:9405",partition="3"}'
+        values: '29x6'
+    promql_expr_test:
+      - expr: 'max(lab_kafka:window_ready)'
+        eval_time: 5s
+        exp_samples:
+          - {labels: '{}', value: 0}
+      - expr: 'count(lab_kafka:partition_stalled)'
+        eval_time: 5s
+        exp_samples: []
+      - expr: 'max by(partition) (ALERTS{alertname="KafkaInputPartitionStalled",alertstate="firing"})'
+        eval_time: 5s
+        exp_samples: []
+      - expr: 'max(lab_kafka:window_ready)'
+        eval_time: 10s
+        exp_samples:
+          - {labels: '{}', value: 1}
+      - expr: 'count(lab_kafka:partition_stalled)'
+        eval_time: 10s
+        exp_samples:
+          - {labels: '{}', value: 4}
+      - expr: 'max by(partition) (ALERTS{alertname="KafkaInputPartitionStalled",alertstate="firing"})'
+        eval_time: 10s
+        exp_samples:
+          - {labels: '{partition="0"}', value: 1}
+          - {labels: '{partition="1"}', value: 1}
+      - expr: 'max by(partition) (ALERTS{alertname="KafkaInputPartitionStalled",alertstate="firing"})'
+        eval_time: 15s
+        exp_samples:
+          - {labels: '{partition="1"}', value: 1}
+      - expr: 'max by(partition) (ALERTS{alertname="KafkaInputPartitionStalled",alertstate="firing"})'
+        eval_time: 20s
+        exp_samples: []
+      - expr: 'count(lab_kafka:partition_stalled)'
+        eval_time: 25s
+        exp_samples:
+          - {labels: '{}', value: 4}
+      - expr: 'max(ALERTS{alertname="KafkaPartitionObservationUnavailable",alertstate="firing"})'
+        eval_time: 25s
+        exp_samples: []
+
+  # One missed commit does not qualify. Neither does a single burst followed by silence.
+  - name: Short pause, flat end offsets and a different partition pair
+    interval: 5s
+    input_series:
+      - series: 'up{job="partition-observer",instance="partition-observer:9405"}'
+        values: '1x6'
+      - series: 'lab_kafka_snapshot_up{job="partition-observer",instance="partition-observer:9405"}'
+        values: '1x6'
+      - series: 'lab_kafka_sample_timestamp_seconds{job="partition-observer",instance="partition-observer:9405"}'
+        values: '0+5x6'
+      - series: 'lab_kafka_end_offset{job="partition-observer",instance="partition-observer:9405",partition="0"}'
+        values: '0+15x6'
+      - series: 'lab_kafka_committed_offset{job="partition-observer",instance="partition-observer:9405",partition="0"}'
+        values: '0 0 30 45 60 75 90'
+      - series: 'lab_kafka_lag_records{job="partition-observer",instance="partition-observer:9405",partition="0"}'
+        values: '0 15 0 0 0 0 0'
+      - series: 'lab_kafka_end_offset{job="partition-observer",instance="partition-observer:9405",partition="1"}'
+        values: '0 20 20 20 40 40 40'
+      - series: 'lab_kafka_committed_offset{job="partition-observer",instance="partition-observer:9405",partition="1"}'
+        values: '0x6'
+      - series: 'lab_kafka_lag_records{job="partition-observer",instance="partition-observer:9405",partition="1"}'
+        values: '0 20 20 20 40 40 40'
+      - series: 'lab_kafka_end_offset{job="partition-observer",instance="partition-observer:9405",partition="2"}'
+        values: '0 4 9 10 11 30 36'
+      - series: 'lab_kafka_committed_offset{job="partition-observer",instance="partition-observer:9405",partition="2"}'
+        values: '0 0 0 0 0 30 36'
+      - series: 'lab_kafka_lag_records{job="partition-observer",instance="partition-observer:9405",partition="2"}'
+        values: '0 4 9 10 11 0 0'
+      - series: 'lab_kafka_end_offset{job="partition-observer",instance="partition-observer:9405",partition="3"}'
+        values: '0 2 8 10 12 14 16'
+      - series: 'lab_kafka_committed_offset{job="partition-observer",instance="partition-observer:9405",partition="3"}'
+        values: '0 0 0 0 0 14 16'
+      - series: 'lab_kafka_lag_records{job="partition-observer",instance="partition-observer:9405",partition="3"}'
+        values: '0 2 8 10 12 0 0'
+    promql_expr_test:
+      - expr: 'count(lab_kafka:partition_stalled)'
+        eval_time: 10s
+        exp_samples:
+          - {labels: '{}', value: 4}
+      - expr: 'max by(partition) (ALERTS{alertname="KafkaInputPartitionStalled",alertstate="firing"})'
+        eval_time: 10s
+        exp_samples: []
+      - expr: 'max by(partition) (ALERTS{alertname="KafkaInputPartitionStalled",alertstate="firing"})'
+        eval_time: 15s
+        exp_samples:
+          - {labels: '{partition="2"}', value: 1}
+          - {labels: '{partition="3"}', value: 1}
+      - expr: 'max by(partition) (ALERTS{alertname="KafkaInputPartitionStalled",alertstate="firing"})'
+        eval_time: 20s
+        exp_samples:
+          - {labels: '{partition="2"}', value: 1}
+          - {labels: '{partition="3"}', value: 1}
+      - expr: 'max by(partition) (ALERTS{alertname="KafkaInputPartitionStalled",alertstate="firing"})'
+        eval_time: 25s
+        exp_samples: []
+
+  # A commit reset on P1 at t=10 and a log truncation at t=25 each invalidate two windows.
+  - name: A regression in a peer partition requires review before routing
+    interval: 5s
+    input_series:
+      - series: 'up{job="partition-observer",instance="partition-observer:9405"}'
+        values: '1x6'
+      - series: 'lab_kafka_snapshot_up{job="partition-observer",instance="partition-observer:9405"}'
+        values: '1x6'
+      - series: 'lab_kafka_sample_timestamp_seconds{job="partition-observer",instance="partition-observer:9405"}'
+        values: '0+5x6'
+      - series: 'lab_kafka_end_offset{job="partition-observer",instance="partition-observer:9405",partition="0"}'
+        values: '0+7x6'
+      - series: 'lab_kafka_committed_offset{job="partition-observer",instance="partition-observer:9405",partition="0"}'
+        values: '0x6'
+      - series: 'lab_kafka_lag_records{job="partition-observer",instance="partition-observer:9405",partition="0"}'
+        values: '0+7x6'
+      - series: 'lab_kafka_end_offset{job="partition-observer",instance="partition-observer:9405",partition="1"}'
+        values: '20 25 30 35 40 35 40'
+      - series: 'lab_kafka_committed_offset{job="partition-observer",instance="partition-observer:9405",partition="1"}'
+        values: '10 15 5 10 15 20 25'
+      - series: 'lab_kafka_lag_records{job="partition-observer",instance="partition-observer:9405",partition="1"}'
+        values: '10 10 25 25 25 15 15'
+      - series: 'lab_kafka_end_offset{job="partition-observer",instance="partition-observer:9405",partition="2"}'
+        values: '10+5x6'
+      - series: 'lab_kafka_committed_offset{job="partition-observer",instance="partition-observer:9405",partition="2"}'
+        values: '10+5x6'
+      - series: 'lab_kafka_lag_records{job="partition-observer",instance="partition-observer:9405",partition="2"}'
+        values: '0x6'
+      - series: 'lab_kafka_end_offset{job="partition-observer",instance="partition-observer:9405",partition="3"}'
+        values: '10+5x6'
+      - series: 'lab_kafka_committed_offset{job="partition-observer",instance="partition-observer:9405",partition="3"}'
+        values: '10+5x6'
+      - series: 'lab_kafka_lag_records{job="partition-observer",instance="partition-observer:9405",partition="3"}'
+        values: '0x6'
+    promql_expr_test:
+      - expr: 'max(lab_kafka:snapshot_ready)'
+        eval_time: 10s
+        exp_samples:
+          - {labels: '{}', value: 1}
+      - expr: 'max(lab_kafka:window_ready)'
+        eval_time: 10s
+        exp_samples:
+          - {labels: '{}', value: 0}
+      - expr: 'max by(partition) (ALERTS{alertname="KafkaInputPartitionStalled",alertstate="firing"})'
+        eval_time: 10s
+        exp_samples: []
+      - expr: 'count(lab_kafka:partition_stalled)'
+        eval_time: 15s
+        exp_samples: []
+      - expr: 'max by(partition) (ALERTS{alertname="KafkaInputPartitionStalled",alertstate="firing"})'
+        eval_time: 20s
+        exp_samples:
+          - {labels: '{partition="0"}', value: 1}
+      - expr: 'count(lab_kafka:partition_stalled)'
+        eval_time: 25s
+        exp_samples: []
+      - expr: 'max by(partition) (ALERTS{alertname="KafkaInputPartitionStalled",alertstate="firing"})'
+        eval_time: 30s
+        exp_samples: []
+
+  # At t=10 the lag gauge lies. At t=15 one gauge is missing, so a lookback would be wrong.
+  # At t=20 the observer reports degraded health and at t=25 the scrape itself fails.
+  - name: Broken data and recovery without fabricating zero lag
+    interval: 5s
+    input_series:
+      - series: 'up{job="partition-observer",instance="partition-observer:9405"}'
+        values: '1 1 1 1 1 0 1'
+      - series: 'lab_kafka_snapshot_up{job="partition-observer",instance="partition-observer:9405"}'
+        values: '1 1 1 1 0 1 1'
+      - series: 'lab_kafka_sample_timestamp_seconds{job="partition-observer",instance="partition-observer:9405"}'
+        values: '0+5x6'
+      - series: 'lab_kafka_end_offset{job="partition-observer",instance="partition-observer:9405",partition="0"}'
+        values: '0+7x6'
+      - series: 'lab_kafka_committed_offset{job="partition-observer",instance="partition-observer:9405",partition="0"}'
+        values: '0x6'
+      - series: 'lab_kafka_lag_records{job="partition-observer",instance="partition-observer:9405",partition="0"}'
+        values: '0+7x6'
+      - series: 'lab_kafka_end_offset{job="partition-observer",instance="partition-observer:9405",partition="1"}'
+        values: '10 15 20 _ 30 35 40'
+      - series: 'lab_kafka_committed_offset{job="partition-observer",instance="partition-observer:9405",partition="1"}'
+        values: '10+5x6'
+      - series: 'lab_kafka_lag_records{job="partition-observer",instance="partition-observer:9405",partition="1"}'
+        values: '0 0 1 0 0 0 0'
+      - series: 'lab_kafka_end_offset{job="partition-observer",instance="partition-observer:9405",partition="2"}'
+        values: '10+5x6'
+      - series: 'lab_kafka_committed_offset{job="partition-observer",instance="partition-observer:9405",partition="2"}'
+        values: '10+5x6'
+      - series: 'lab_kafka_lag_records{job="partition-observer",instance="partition-observer:9405",partition="2"}'
+        values: '0x6'
+      - series: 'lab_kafka_end_offset{job="partition-observer",instance="partition-observer:9405",partition="3"}'
+        values: '10+5x6'
+      - series: 'lab_kafka_committed_offset{job="partition-observer",instance="partition-observer:9405",partition="3"}'
+        values: '10+5x6'
+      - series: 'lab_kafka_lag_records{job="partition-observer",instance="partition-observer:9405",partition="3"}'
+        values: '0x6'
+    promql_expr_test:
+      - expr: 'max(lab_kafka:snapshot_ready)'
+        eval_time: 10s
+        exp_samples:
+          - {labels: '{}', value: 0}
+      - expr: 'max by(partition) (ALERTS{alertname="KafkaInputPartitionStalled",alertstate="firing"})'
+        eval_time: 10s
+        exp_samples: []
+      - expr: 'max(lab_kafka:snapshot_ready)'
+        eval_time: 15s
+        exp_samples:
+          - {labels: '{}', value: 0}
+      - expr: 'count(lab_kafka:partition_stalled)'
+        eval_time: 15s
+        exp_samples: []
+      - expr: 'max(lab_kafka:snapshot_ready)'
+        eval_time: 20s
+        exp_samples:
+          - {labels: '{}', value: 0}
+      - expr: 'max(ALERTS{alertname="KafkaPartitionObservationUnavailable",alertstate="firing"})'
+        eval_time: 20s
+        exp_samples:
+          - {labels: '{}', value: 1}
+      - expr: 'max(lab_kafka:snapshot_ready)'
+        eval_time: 25s
+        exp_samples:
+          - {labels: '{}', value: 0}
+      - expr: 'max(ALERTS{alertname="KafkaPartitionObservationUnavailable",alertstate="firing"})'
+        eval_time: 25s
+        exp_samples:
+          - {labels: '{}', value: 1}
+      - expr: 'max(lab_kafka:snapshot_ready)'
+        eval_time: 30s
+        exp_samples:
+          - {labels: '{}', value: 1}
+      - expr: 'max(lab_kafka:window_ready)'
+        eval_time: 30s
+        exp_samples:
+          - {labels: '{}', value: 0}
+      - expr: 'max(ALERTS{alertname="KafkaPartitionObservationUnavailable",alertstate="firing"})'
+        eval_time: 30s
+        exp_samples: []
+
+  # Observer gaps 4 and 6 are valid. Gaps 3 and 7 are not. No samples follow t=30.
+  - name: Check sample time independently of scrape time
+    interval: 5s
+    input_series:
+      - series: 'up{job="partition-observer",instance="partition-observer:9405"}'
+        values: '1x6'
+      - series: 'lab_kafka_snapshot_up{job="partition-observer",instance="partition-observer:9405"}'
+        values: '1x6'
+      - series: 'lab_kafka_sample_timestamp_seconds{job="partition-observer",instance="partition-observer:9405"}'
+        values: '0 4 10 13 20 24 30'
+      - series: 'lab_kafka_end_offset{job="partition-observer",instance="partition-observer:9405",partition="0"}'
+        values: '10+5x6'
+      - series: 'lab_kafka_committed_offset{job="partition-observer",instance="partition-observer:9405",partition="0"}'
+        values: '10+5x6'
+      - series: 'lab_kafka_lag_records{job="partition-observer",instance="partition-observer:9405",partition="0"}'
+        values: '0x6'
+      - series: 'lab_kafka_end_offset{job="partition-observer",instance="partition-observer:9405",partition="1"}'
+        values: '10+5x6'
+      - series: 'lab_kafka_committed_offset{job="partition-observer",instance="partition-observer:9405",partition="1"}'
+        values: '10+5x6'
+      - series: 'lab_kafka_lag_records{job="partition-observer",instance="partition-observer:9405",partition="1"}'
+        values: '0x6'
+      - series: 'lab_kafka_end_offset{job="partition-observer",instance="partition-observer:9405",partition="2"}'
+        values: '10+5x6'
+      - series: 'lab_kafka_committed_offset{job="partition-observer",instance="partition-observer:9405",partition="2"}'
+        values: '10+5x6'
+      - series: 'lab_kafka_lag_records{job="partition-observer",instance="partition-observer:9405",partition="2"}'
+        values: '0x6'
+      - series: 'lab_kafka_end_offset{job="partition-observer",instance="partition-observer:9405",partition="3"}'
+        values: '0+7x6'
+      - series: 'lab_kafka_committed_offset{job="partition-observer",instance="partition-observer:9405",partition="3"}'
+        values: '0x6'
+      - series: 'lab_kafka_lag_records{job="partition-observer",instance="partition-observer:9405",partition="3"}'
+        values: '0+7x6'
+    promql_expr_test:
+      - expr: 'max by(partition) (ALERTS{alertname="KafkaInputPartitionStalled",alertstate="firing"})'
+        eval_time: 10s
+        exp_samples:
+          - {labels: '{partition="3"}', value: 1}
+      - expr: 'count(lab_kafka:partition_stalled)'
+        eval_time: 15s
+        exp_samples: []
+      - expr: 'count(lab_kafka:partition_stalled)'
+        eval_time: 20s
+        exp_samples: []
+      - expr: 'count(lab_kafka:partition_stalled)'
+        eval_time: 25s
+        exp_samples: []
+      - expr: 'max by(partition) (ALERTS{alertname="KafkaInputPartitionStalled",alertstate="firing"})'
+        eval_time: 30s
+        exp_samples:
+          - {labels: '{partition="3"}', value: 1}
+      - expr: 'max by(partition) (ALERTS{alertname="KafkaInputPartitionStalled",alertstate="firing"})'
+        eval_time: 35s
+        exp_samples: []
+      - expr: 'max(lab_kafka:snapshot_ready)'
+        eval_time: 41s
+        exp_samples:
+          - {labels: '{}', value: 0}
+      - expr: 'max(ALERTS{alertname="KafkaPartitionObservationUnavailable",alertstate="firing"})'
+        eval_time: 51s
+        exp_samples:
+          - {labels: '{}', value: 1}
+
+  - name: No target produces a telemetry warning only
+    interval: 5s
+    input_series: []
+    promql_expr_test:
+      - expr: 'max(lab_kafka:snapshot_ready)'
+        eval_time: 15s
+        exp_samples:
+          - {labels: '{}', value: 0}
+      - expr: 'count(lab_kafka:partition_stalled)'
+        eval_time: 15s
+        exp_samples: []
+      - expr: 'max by(partition) (ALERTS{alertname="KafkaInputPartitionStalled",alertstate="firing"})'
+        eval_time: 15s
+        exp_samples: []
+      - expr: 'max(ALERTS{alertname="KafkaPartitionObservationUnavailable",alertstate="firing"})'
+        eval_time: 15s
+        exp_samples:
+          - {labels: '{}', value: 1}

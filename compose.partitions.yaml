@@ -1,0 +1,32 @@
+# Overlay for the isolated two-worker lab. No host ports or database credentials for the observer.
+services:
+  partition-observer:
+    build: .
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+    volumes:
+      - ./target/test-classes:/probe:ro
+    entrypoint:
+      - java
+      - -Xmx128m
+      - -Dlogback.configurationFile=/probe/recovery-logback.xml
+      - -Dloader.path=/probe
+      - -Dloader.main=dev.pedro.network.PartitionObserver
+      - -cp
+      - /app/network-worker.jar
+      - org.springframework.boot.loader.launch.PropertiesLauncher
+
+  prometheus:
+    volumes:
+      - ./monitoring/partitions/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/partitions/rules.yml:/etc/prometheus/rules.yml:ro
+
+  grafana:
+    volumes:
+      # Same target overrides the single-worker dashboard in this Compose overlay.
+      - ./monitoring/partitions/dashboard.json:/etc/grafana/lab/outbox.json:ro

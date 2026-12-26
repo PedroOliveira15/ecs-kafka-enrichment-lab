@@ -22,6 +22,12 @@ The [continuous run](scripts/continuous.ps1) uses the same gate and records the 
 
 The [exporter](scripts/prometheus_windows.py) has a fixed query and a single internal HTTP destination. It never forwards labels, credentials, raw messages or arbitrary instructions. Only pass a local triage JAR that you built and reviewed. That optional process runs as the current host user. The verifier removes the two temporary Compose passwords from its environment. Keep local inference on loopback and use synthetic fixtures. Every output is advisory. No model can invoke administrative operations through the lab.
 
+## Local partition exercise
+
+The [observer](src/test/kotlin/dev/pedro/network/PartitionObserver.kt) reads four input offsets and optional assignment state. It has no database password, subscription, host port or Docker socket. Its metrics omit member and device IDs. This is a local test fixture on a disposable broker with no production ACL claim.
+
+The harness passes a strictly bounded numeric window to a separate trusted JAR on stdin. Its environment is limited to runtime paths, locale and the optional local model port. The model receives one fixed symptom. A label, record or exception body never becomes a prompt. The fixture alone controls the fault. No recommendation can operate on the cluster. Use [the read-only checks](docs/operations.md#act-on-a-partition-warning) when a warning fires.
+
 ## Segurança
 
 O perfil local usa uma rede Docker interna, sem portas publicadas. A senha do banco é temporária. HTTP e Kafka sem TLS ficam restritos à demonstração. Fora desse ambiente, a API exige HTTPS e respostas JSON com tamanho declarado de até 4 KiB. O cliente recusa redirecionamentos. O tópico de falha guarda apenas a referência para reprocessamento.
@@ -37,3 +43,6 @@ O [teste com duas réplicas](docs/failover/README.md) monta as classes de teste 
 O exportador consulta o Prometheus na rede privada e descarta rótulos, identificadores e conteúdo de mensagens. O JAR opcional roda com a sua conta local. Use apenas o artefato que você compilou e revisou. O script retira as senhas temporárias do ambiente do JAR. As sugestões precisam de revisão humana e não executam ações.
 
 O [ensaio com tráfego contínuo](scripts/continuous.ps1) usa a mesma barreira. O host registra a solicitação de parada e confere o horário de saída. Os [testes do host](scripts/test-failover-safety.ps1) simulam o Docker e rejeitam conexões remotas, identidade incorreta e reservas vencidas. A sonda observa offsets e IDs sintéticos dentro da rede privada. Publique apenas séries completas e validadas. Deixe arquivos intermediários, logs e credenciais fora do Git.
+
+
+No [ensaio por partição](docs/partitions/README.pt-BR.md), o observador consulta quatro posições no Kafka e, quando disponível, a atribuição das partições. Fica em uma rede local de teste sem porta publicada, senha de banco ou acesso ao Docker. A JVM de triagem recebe uma janela numérica limitada e um ambiente restrito. O modelo recebe só uma frase fixa. Nenhuma sugestão tem permissão para atuar no cluster.

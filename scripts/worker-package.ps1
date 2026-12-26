@@ -5,7 +5,7 @@ function Test-WorkerPackage {
         $forbidden = @('inbox.sql', 'recovery.sql', 'recovery-logback.xml', 'failover.sql')
         foreach ($entry in $jar.Entries) {
             if ($entry.Name -in $forbidden -or $entry.FullName -like '*/dev/pedro/failover/*' -or
-                $entry.Name -match '^(ReadingInbox|RecoveryProbe|RecoveryFixture|Failover).*\.class$') {
+                $entry.Name -match '^(ReadingInbox|RecoveryProbe|RecoveryFixture|Failover|PartitionObserver|PartitionMetrics|PartitionReader|GroupOffsets).*\.class$') {
                 throw 'Test-only recovery code was packaged with the worker.'
             }
         }

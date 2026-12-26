@@ -1,0 +1,15 @@
+global:
+  scrape_interval: 5s
+  scrape_timeout: 4s
+  evaluation_interval: 1s
+
+rule_files:
+  - rules.yml
+
+scrape_configs:
+  - job_name: partition-observer
+    sample_limit: 24
+    metrics_path: /metrics
+    honor_timestamps: false
+    static_configs:
+      - targets: ["partition-observer:9405"]

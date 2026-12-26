@@ -6,6 +6,8 @@
 
 Como processar uma rajada de leituras rapidamente e reduzir as consultas ao banco quando a fila está vazia? Este serviço em **Kotlin e Spring Boot** recebe eventos Kafka, consulta um inventário por HTTP e grava o resultado no PostgreSQL. O publicador lê a tabela de saída (outbox) e envia os dados enriquecidos ao Kafka. Java 21 define o contrato. O Terraform descreve o destino no ECS Fargate.
 
+**Quais partições pararam de avançar?** Em quatro quedas locais, o Prometheus identificou apenas as duas partições afetadas em **10,367 a 15,043 s**. Os quatro controles saudáveis e as duas pausas de três segundos passaram sem alerta de partição parada. O Spring AI sugeriu verificar o acúmulo na fila em cada incidente. As dez execuções terminaram com atraso zero e 721 efeitos únicos. [Consulte as evidências](docs/partitions/README.pt-BR.md) · [Reproduza o ensaio](#detecte-uma-partição-parada) · [Leia a decisão técnica](docs/adr/0003-partition-progress.md).
+
 **Tráfego contínuo durante a queda** · A fila terminou vazia nas seis execuções locais. Para as leituras novas nas partições transferidas, a mediana dos p95 até o primeiro efeito confirmado foi de **45,062 s** durante a recuperação e **0,413 s** para os mesmos IDs nos controles. Cada queda gerou 722 saídas e 721 incrementos. [Veja o gráfico e os dados](docs/continuous/README.pt-BR.md) · [Execute um par](#mantenha-o-tráfego-durante-a-recuperação).
 
 **Desempenho local em rajadas** · A mediana dos p95 caiu de **28,941 s para 884 ms**. O número de consultas de reserva com a fila vazia caiu de **120 para 60 por minuto**. A versão com intervalo fixo de 50 ms fez 1.177. Cada versão produziu **180 saídas únicas para 198 entradas**. Cada lote de teste tinha 60 IDs novos e seis repetições idênticas.
@@ -30,8 +32,10 @@ flowchart LR
     P --> O["network.enriched.v1"]
     O -.-> I["Consumidor de teste · recibo + contador"]
     P -.->|Micrometer| M["Prometheus"]
+    K -.-> B["Leitura de offsets · duas réplicas"]
+    B -.-> M
     M -.-> G["Grafana"]
-    M -.-> W["3 coletas sem identificadores"]
+    M -.-> W["3 coletas · contadores ou offsets"]
     W -.-> A["Regras ou Spring AI local"]
     A -.-> D["Revisão humana"]
     C -->|Falha persistente| F["network.failed.v1"]
@@ -57,7 +61,7 @@ docker compose version
 pwsh -NoProfile -NonInteractive -File ./scripts/verify.ps1
 ```
 
-O [script](scripts/verify.ps1) empacota o JAR, executa **53 testes JUnit** e inicia Kafka, PostgreSQL, um [serviço de inventário simulado](fixtures/directory.py) e a aplicação em uma rede Docker privada. Ele verifica os tópicos, as consultas HTTP e a validade das reservas. O primeiro caso gera uma saída. Uma segunda carga de 34 registros adicionados por SQL testa a publicação em lotes. Por fim, o teste de recuperação força duas falhas no banco, reabre o consumidor e compara o arquivo `target/recovery.tsv` com [a evidência publicada](docs/recovery.tsv). O script remove os contêineres e volumes que criou.
+O [script](scripts/verify.ps1) empacota o JAR, executa **63 testes JUnit** e inicia Kafka, PostgreSQL, um [serviço de inventário simulado](fixtures/directory.py) e a aplicação em uma rede Docker privada. Ele verifica os tópicos, as consultas HTTP e a validade das reservas. O primeiro caso gera uma saída. Uma segunda carga de 34 registros adicionados por SQL testa a publicação em lotes. Por fim, o teste de recuperação força duas falhas no banco, reabre o consumidor e compara o arquivo `target/recovery.tsv` com [a evidência publicada](docs/recovery.tsv). O script remove os contêineres e volumes que criou.
 
 ```text
 PASS | API 503 then 200 | 3 Kafka inputs | 1 enriched event | 1 conflict pointer
@@ -99,6 +103,23 @@ python3 -B scripts/plot_continuous.py target/continuous.json --pairs 1 --output 
 ```
 
 Espere `PASS | Continuous traffic | 1 matched pair`, 721 incrementos por execução e atraso final zero nas quatro partições. O script valida o controle antes de interromper uma réplica verificada no cenário de falha. Somente séries completas recebem o nome de arquivo final. Abra `target/traffic.svg` no navegador. Para reproduzir os três pares, omita `-Pairs 1` e as duas ocorrências de `--pairs 1`. [Consulte os resultados e os critérios de cobertura](docs/continuous/README.pt-BR.md).
+
+### Detecte uma partição parada
+
+Use Python 3.10+ para conferir as cinco execuções e o [gráfico](docs/partitions/detection.svg) sem internet. No Windows, troque `python3` por `python` se necessário. O primeiro comando valida os relatórios salvos sem carregar o modelo.
+
+```sh
+python3 -B scripts/check_partitions.py docs/partitions/results.json --live qwen3
+python3 -B scripts/plot_partitions.py --check
+```
+
+Para gerar um controle, uma queda e uma pausa curta, inicie o Docker local e use as ferramentas de compilação indicadas acima.
+
+```sh
+pwsh -NoProfile -NonInteractive -File ./scripts/partitions.ps1 -Worker worker-a
+```
+
+Espere três resultados `PASS` com 721 efeitos cada e um novo arquivo `target/partitions-*/results.json`. Remova `-Worker worker-a` para testar as duas réplicas. O [passo a passo](docs/partitions/README.pt-BR.md) explica o prazo de 20 segundos e como usar a triagem local com um JAR separado.
 
 ### Observe uma leitura com o Spring AI
 

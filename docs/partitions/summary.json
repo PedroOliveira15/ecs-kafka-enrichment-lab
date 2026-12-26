@@ -1,0 +1,179 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "lead": "worker-a",
+      "mode": "control",
+      "scrapes": 19,
+      "evaluations": 95,
+      "episode": [],
+      "unavailableTicks": 4,
+      "stallTicks": 0,
+      "peakLag": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "firstAlertMs": null,
+      "allAlertMs": null,
+      "lastFiringMs": null,
+      "resolvedMs": null,
+      "verifiedEffects": 721,
+      "endLag": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "lead": "worker-a",
+      "mode": "crash",
+      "scrapes": 19,
+      "evaluations": 92,
+      "episode": [
+        0,
+        1
+      ],
+      "unavailableTicks": 1,
+      "stallTicks": 40,
+      "peakLag": [
+        99,
+        99,
+        0,
+        0
+      ],
+      "firstAlertMs": 10367,
+      "allAlertMs": 10367,
+      "lastFiringMs": 49367,
+      "resolvedMs": 50367,
+      "verifiedEffects": 721,
+      "endLag": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "live": {
+        "engine": "qwen3:4b-instruct",
+        "inputSha256": "46768c99f2922e570bc68d48e0863e03172465234331af9cf537482b4041db61",
+        "signal": "PARTITION_STALL",
+        "runbook": "QUEUE_BACKLOG",
+        "partitions": [
+          0,
+          1
+        ],
+        "assessmentMicros": 6044778
+      }
+    },
+    {
+      "lead": "worker-b",
+      "mode": "control",
+      "scrapes": 19,
+      "evaluations": 93,
+      "episode": [],
+      "unavailableTicks": 1,
+      "stallTicks": 0,
+      "peakLag": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "firstAlertMs": null,
+      "allAlertMs": null,
+      "lastFiringMs": null,
+      "resolvedMs": null,
+      "verifiedEffects": 721,
+      "endLag": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "lead": "worker-b",
+      "mode": "crash",
+      "scrapes": 19,
+      "evaluations": 92,
+      "episode": [
+        2,
+        3
+      ],
+      "unavailableTicks": 0,
+      "stallTicks": 35,
+      "peakLag": [
+        0,
+        0,
+        98,
+        98
+      ],
+      "firstAlertMs": 14927,
+      "allAlertMs": 14927,
+      "lastFiringMs": 48927,
+      "resolvedMs": 49927,
+      "verifiedEffects": 721,
+      "endLag": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "live": {
+        "engine": "qwen3:4b-instruct",
+        "inputSha256": "27f4548367dfab415a0ec794813e0a0fffe380faed10e9950b440483c14a4a7a",
+        "signal": "PARTITION_STALL",
+        "runbook": "QUEUE_BACKLOG",
+        "partitions": [
+          2,
+          3
+        ],
+        "assessmentMicros": 7306258
+      }
+    },
+    {
+      "lead": "worker-a",
+      "mode": "pause",
+      "scrapes": 19,
+      "evaluations": 93,
+      "episode": [],
+      "unavailableTicks": 2,
+      "stallTicks": 0,
+      "peakLag": [
+        5,
+        5,
+        0,
+        0
+      ],
+      "firstAlertMs": null,
+      "allAlertMs": null,
+      "lastFiringMs": null,
+      "resolvedMs": null,
+      "verifiedEffects": 721,
+      "endLag": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pauseMs": 3001
+    }
+  ],
+  "replayPartitions": [
+    [],
+    [
+      0,
+      1
+    ],
+    [],
+    [],
+    [
+      2,
+      3
+    ],
+    [],
+    []
+  ]
+}

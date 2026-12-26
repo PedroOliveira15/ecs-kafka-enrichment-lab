@@ -13,7 +13,11 @@ The [verification script](../scripts/verify.ps1) starts a fresh Compose project 
 | [Prometheus exporter](../scripts/test_prometheus_windows.py) | 7 Python checks passed |
 | [Downstream receipt validation](../src/test/kotlin/dev/pedro/network/ReadingInboxTest.kt) | 3 passed |
 | [Terraform mock plans](../infra/tests/safety.tftest.hcl) | 6 passed |
-| [ACK barrier](../src/test/kotlin/dev/pedro/failover/FailoverWorkerTest.kt) | 5 passed |
+| [ACK barrier, selected publisher and pause](../src/test/kotlin/dev/pedro/failover/FailoverWorkerTest.kt) | 10 passed |
+| [Independent input observer](../src/test/kotlin/dev/pedro/network/PartitionObserverTest.kt) | 5 passed |
+| [Partition samples and trace verification](../scripts/test_partitions.py) | 19 Python tests passed |
+| [Prometheus partition rules](../monitoring/partitions/rule-tests.yml) | 6 scenarios with 45 assertions, counted separately |
+| [Per-partition incident study](partitions/README.md) | Each series uses two control and crash pairs, a short pause, four partitions and nine dashboard panels. |
 | [Workload and per-ID reconciliation](../src/test/kotlin/dev/pedro/network/FailoverWorkloadTest.kt) | 3 passed |
 | [Offline failover verifier](../scripts/test_check_failover.py) | 8 Python checks passed |
 | [Continuous workload, inbox observer and schedule](../src/test/kotlin/dev/pedro/network/FailoverTrafficTest.kt) | 6 JUnit tests passed |
@@ -60,7 +64,7 @@ The [SQL fixture](../fixtures/backlog.sql) inserts 34 additional outbox rows in 
 
 In the separate interactive exercise, pressing `b` sent 60 additional readings through Kafka. The database moved from 35 to 95 confirmed events. Closing the prompt removed the temporary dashboard and the Compose project.
 
-The **92 tests** include **53 JUnit, 33 Python and 6 Terraform mock tests**. The seven PowerShell safety checks, live Docker runs, chart and CSV comparisons are tracked separately. Unit tests simulate failed futures, a synchronous send failure, an exhausted budget, a stale marker and a failed confirmation transaction. The separate [worker crash experiment](failover/README.md) stops one publisher between the Kafka acknowledgment and SQL confirmation. It reuses the same packaged service and leaves the lease clock untouched.
+The **121 tests** include **63 JUnit, 52 Python and 6 Terraform mock tests**. The seven PowerShell safety checks, Prometheus rule tests, live Docker runs, chart and CSV comparisons are tracked separately. Unit tests simulate failed futures, a synchronous send failure, an exhausted budget, a stale marker and a failed confirmation transaction. The separate [worker crash experiment](failover/README.md) stops one publisher between the Kafka acknowledgment and SQL confirmation. It reuses the same packaged service and leaves the lease clock untouched.
 
 The [continuous scenario](continuous/README.md) keeps the input schedule independent of the worker. The [second decision record](adr/0002-continuous-traffic.md) explains how the probe separates the first committed effect of a fresh reading from recovery of the interrupted publication. CI compares a newly calculated summary and SVG with the recorded files and verifies the opposite worker exit separately. A live pair exercises the same invariants without requiring a particular latency.
 

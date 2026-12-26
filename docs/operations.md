@@ -35,7 +35,14 @@ Run `pwsh -NoProfile -File ./scripts/verify.ps1 -Monitoring Explore` from the pr
 
 The histogram measures time from insertion to the SQL marker. The dashboard estimates its p95 since startup. The [benchmark](benchmark.md) uses producer timestamps and exact ranks, so its numbers cover more of the path. A poll failure can also mean a database exception, in which case the worker cannot classify every individual delivery.
 
-The [Spring AI integration](telemetry.md) exports only three aligned scrapes per window. The input group lag is outside this contract. A pending outbox or an isolated 503 cannot justify a specific Kafka lag or directory timeout recommendation.
+The [v1 integration](telemetry.md) exports worker counters. A pending outbox or an isolated 503 cannot justify a specific Kafka lag or directory timeout recommendation. The [v2 exercise](partitions/README.md) reads the independent group positions on the input topic.
+
+## Act on a partition warning
+
+1. Open the [partition dashboard](../monitoring/partitions/dashboard.json). First check `lab_kafka:window_ready`. A value of zero means that the detector lacks a complete window. Check the observer and the latest successful commits before interpreting missing series. `KafkaPartitionObservationUnavailable` can fire while a fresh group is starting.
+2. For `KafkaInputPartitionStalled`, compare the end and committed positions per partition. Check unaffected partitions too. Compare the normal batch interval and rebalance history. Even a dead process may still appear assigned.
+3. Consult the most recent independent downstream effects. Use `QUEUE_BACKLOG` only as a human checklist for an active stall. Recheck current evidence when a recommendation expires. Never reset offsets or scale automatically based on this rule.
+4. Separate the end of a stall from complete recovery. Commits can resume with backlog. Independently confirm zero final lag, no pending rows and one business effect per ID.
 
 ## A reading is late during worker recovery
 

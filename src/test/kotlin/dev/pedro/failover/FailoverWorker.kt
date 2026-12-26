@@ -6,10 +6,14 @@ import dev.pedro.network.OutboxStore
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.SpringApplication
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Primary
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.kafka.listener.RecordInterceptor
 import java.time.Duration
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.sql.DataSource
 
 /** Loaded explicitly from test classes alongside the packaged application. */
@@ -31,15 +35,33 @@ object FailoverWorker {
 @Configuration(proxyBeanMethods = false)
 class FailoverConfiguration {
     @Bean
+    @ConditionalOnProperty(name = ["failover.short.pause"], havingValue = "true")
+    fun pauseInterceptor(@Value("\${FAILOVER_MODE}") mode: String): RecordInterceptor<Any, Any> {
+        require(mode == "control") { "Short pauses require a control round" }
+        return shortPause()
+    }
+
+    @Bean
     @Primary
     fun gatedStore(
         @Qualifier("jdbcOutboxStore") delegate: OutboxStore,
         source: DataSource,
         @Value("\${FAILOVER_WORKER_ID}") worker: String,
-        @Value("\${FAILOVER_MODE}") mode: String
+        @Value("\${FAILOVER_MODE}") mode: String,
+        @Value("\${FAILOVER_LEAD:}") lead: String
     ): OutboxStore {
         require(mode == "control" || mode == "crash") { "Invalid FAILOVER_MODE" }
-        return GatedStore(delegate, mode == "crash") { lease ->
+        require(lead.isEmpty() || lead == "worker-a" || lead == "worker-b") { "Invalid FAILOVER_LEAD" }
+        val publisher = if (lead.isEmpty() || lead == worker) delegate else {
+            val db = JdbcTemplate(source).apply { queryTimeout = 2 }
+            WaitingPublisher(delegate) {
+                db.queryForObject(
+                    "SELECT EXISTS(SELECT 1 FROM event_outbox WHERE event_id = 'fail-0001' AND attempts >= 1)",
+                    Boolean::class.java
+                ) == true
+            }
+        }
+        return GatedStore(publisher, mode == "crash") { lease ->
             // Commit the witness independently and return the connection before waiting.
             source.connection.use { connection ->
                 check(connection.autoCommit) { "Gate requires autocommit" }
@@ -57,6 +79,41 @@ class FailoverConfiguration {
                 }
             }
         }
+    }
+}
+
+/** Only the other publisher waits. Its Kafka listener continues to consume every assigned partition. */
+internal class WaitingPublisher(
+    private val delegate: OutboxStore,
+    private val sentinelClaimed: () -> Boolean
+) : OutboxStore by delegate {
+    // The outbox scheduler is the sole caller. Once the first reservation commits it cannot be undone.
+    private var released = false
+
+    override fun claim(limit: Int): List<Lease> {
+        if (!released) {
+            if (!sentinelClaimed()) return emptyList()
+            released = true
+        }
+        return delegate.claim(limit)
+    }
+}
+
+/** A control-only delay at tick 60. The same key is replayed later, without a second pause. */
+internal fun shortPause(
+    now: () -> Long = System::currentTimeMillis,
+    sleep: (Long) -> Unit = Thread::sleep,
+    report: (String) -> Unit = ::println
+): RecordInterceptor<Any, Any> {
+    val started = AtomicBoolean()
+    return RecordInterceptor { record, _ ->
+        if (record.topic() == "network.readings.v1" && record.partition() == 0 &&
+            record.key() == "fail-0242" && started.compareAndSet(false, true)) {
+            val start = now()
+            sleep(3000L)
+            report("PARTITION_PAUSE $start ${now()}")
+        }
+        record
     }
 }
 

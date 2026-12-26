@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="640" viewBox="0 0 1060 640" role="img" aria-labelledby="title description">
+<title id="title">Input lag and first Prometheus alert after each worker exit</title>
+<desc id="description">Five-second offset observations. Each line shows the largest lag in its pair of partitions. The dashed marker shows when both affected partitions were firing.</desc>
+<rect width="1060" height="640" fill="#ffffff"/>
+<g font-family="Segoe UI, DejaVu Sans, sans-serif">
+<text x="38.0" y="43" text-anchor="start" font-size="28" font-weight="700" fill="#143044">How early did Prometheus catch the stalled partitions?</text>
+<text x="39.0" y="73" text-anchor="start" font-size="16" font-weight="400" fill="#425c68">Local Kafka   /   Two workers   /   Four input partitions   /   One scrape every 5 s</text>
+<line x1="40.0" y1="106" x2="70.0" y2="106" stroke="#ae3d13" stroke-width="3"/>
+<text x="81.0" y="111" text-anchor="start" font-size="15" font-weight="600" fill="#ae3d13">Transferred</text>
+<line x1="219.0" y1="106" x2="249.0" y2="106" stroke="#006e69" stroke-width="3"/>
+<text x="260.0" y="111" text-anchor="start" font-size="15" font-weight="600" fill="#006e69">Retained</text>
+<line x1="370.0" y1="106" x2="400.0" y2="106" stroke="#494b9a" stroke-width="3" stroke-dasharray="6 4"/>
+<text x="411.0" y="111" text-anchor="start" font-size="15" font-weight="600" fill="#494b9a">Both alerts firing</text>
+<text x="1018.0" y="111" text-anchor="end" font-size="14" font-weight="400" fill="#425c68">Maximum lag in each pair · records</text>
+<text x="40.0" y="152" text-anchor="start" font-size="18" font-weight="700" fill="#143044">worker-a exited   /   P0 + P1</text>
+<text x="1017.0" y="152" text-anchor="end" font-size="17" font-weight="700" fill="#494b9a">10.367 s to both alerts</text>
+<line x1="100.0" y1="318" x2="1002.5" y2="318" stroke="#d9e3e5" stroke-width="1"/>
+<text x="83.0" y="323" text-anchor="end" font-size="14" font-weight="400" fill="#425c68">0</text>
+<line x1="100.0" y1="283" x2="1002.5" y2="283" stroke="#d9e3e5" stroke-width="1"/>
+<text x="83.0" y="288" text-anchor="end" font-size="14" font-weight="400" fill="#425c68">30</text>
+<line x1="100.0" y1="248" x2="1002.5" y2="248" stroke="#d9e3e5" stroke-width="1"/>
+<text x="83.0" y="253" text-anchor="end" font-size="14" font-weight="400" fill="#425c68">60</text>
+<line x1="100.0" y1="213" x2="1002.5" y2="213" stroke="#d9e3e5" stroke-width="1"/>
+<text x="83.0" y="218" text-anchor="end" font-size="14" font-weight="400" fill="#425c68">90</text>
+<line x1="100.0" y1="178" x2="1002.5" y2="178" stroke="#d9e3e5" stroke-width="1"/>
+<text x="83.0" y="183" text-anchor="end" font-size="14" font-weight="400" fill="#425c68">120</text>
+<text x="100.0" y="339" text-anchor="middle" font-size="14" font-weight="400" fill="#425c68">0</text>
+<text x="242.5" y="339" text-anchor="middle" font-size="14" font-weight="400" fill="#425c68">15</text>
+<text x="385.0" y="339" text-anchor="middle" font-size="14" font-weight="400" fill="#425c68">30</text>
+<text x="527.5" y="339" text-anchor="middle" font-size="14" font-weight="400" fill="#425c68">45</text>
+<text x="670.0" y="339" text-anchor="middle" font-size="14" font-weight="400" fill="#425c68">60</text>
+<text x="812.5" y="339" text-anchor="middle" font-size="14" font-weight="400" fill="#425c68">75</text>
+<text x="955.0" y="339" text-anchor="middle" font-size="14" font-weight="400" fill="#425c68">90</text>
+<line x1="198.5" y1="174" x2="198.5" y2="318" stroke="#494b9a" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="206.5" y="190" text-anchor="start" font-size="14" font-weight="600" fill="#494b9a">10.4 s</text>
+<polyline points="142.8,305.2 190.3,292.3 237.8,279.5 285.3,266.7 332.8,253.8 380.3,241.0 427.8,228.2 475.3,215.3 522.8,202.5 570.3,318.0 617.8,318.0 665.3,318.0 712.8,318.0 760.3,318.0 807.8,318.0 855.3,318.0 902.8,318.0 950.3,318.0" stroke="#ae3d13" fill="none" stroke-width="2.8"/>
+<circle cx="142.8" cy="305.2" r="3.6" fill="#ae3d13"/>
+<circle cx="190.3" cy="292.3" r="3.6" fill="#ae3d13"/>
+<circle cx="237.8" cy="279.5" r="3.6" fill="#ae3d13"/>
+<circle cx="285.3" cy="266.7" r="3.6" fill="#ae3d13"/>
+<circle cx="332.8" cy="253.8" r="3.6" fill="#ae3d13"/>
+<circle cx="380.3" cy="241.0" r="3.6" fill="#ae3d13"/>
+<circle cx="427.8" cy="228.2" r="3.6" fill="#ae3d13"/>
+<circle cx="475.3" cy="215.3" r="3.6" fill="#ae3d13"/>
+<circle cx="522.8" cy="202.5" r="3.6" fill="#ae3d13"/>
+<circle cx="570.3" cy="318.0" r="3.6" fill="#ae3d13"/>
+<circle cx="617.8" cy="318.0" r="3.6" fill="#ae3d13"/>
+<circle cx="665.3" cy="318.0" r="3.6" fill="#ae3d13"/>
+<circle cx="712.8" cy="318.0" r="3.6" fill="#ae3d13"/>
+<circle cx="760.3" cy="318.0" r="3.6" fill="#ae3d13"/>
+<circle cx="807.8" cy="318.0" r="3.6" fill="#ae3d13"/>
+<circle cx="855.3" cy="318.0" r="3.6" fill="#ae3d13"/>
+<circle cx="902.8" cy="318.0" r="3.6" fill="#ae3d13"/>
+<circle cx="950.3" cy="318.0" r="3.6" fill="#ae3d13"/>
+<polyline points="142.8,318.0 190.3,318.0 237.8,318.0 285.3,318.0 332.8,318.0 380.3,318.0 427.8,318.0 475.3,318.0 522.8,318.0 570.3,318.0 617.8,318.0 665.3,318.0 712.8,318.0 760.3,318.0 807.8,318.0 855.3,318.0 902.8,318.0 950.3,318.0" stroke="#006e69" fill="none" stroke-width="2.8"/>
+<circle cx="142.8" cy="318.0" r="3.6" fill="#006e69"/>
+<circle cx="190.3" cy="318.0" r="3.6" fill="#006e69"/>
+<circle cx="237.8" cy="318.0" r="3.6" fill="#006e69"/>
+<circle cx="285.3" cy="318.0" r="3.6" fill="#006e69"/>
+<circle cx="332.8" cy="318.0" r="3.6" fill="#006e69"/>
+<circle cx="380.3" cy="318.0" r="3.6" fill="#006e69"/>
+<circle cx="427.8" cy="318.0" r="3.6" fill="#006e69"/>
+<circle cx="475.3" cy="318.0" r="3.6" fill="#006e69"/>
+<circle cx="522.8" cy="318.0" r="3.6" fill="#006e69"/>
+<circle cx="570.3" cy="318.0" r="3.6" fill="#006e69"/>
+<circle cx="617.8" cy="318.0" r="3.6" fill="#006e69"/>
+<circle cx="665.3" cy="318.0" r="3.6" fill="#006e69"/>
+<circle cx="712.8" cy="318.0" r="3.6" fill="#006e69"/>
+<circle cx="760.3" cy="318.0" r="3.6" fill="#006e69"/>
+<circle cx="807.8" cy="318.0" r="3.6" fill="#006e69"/>
+<circle cx="855.3" cy="318.0" r="3.6" fill="#006e69"/>
+<circle cx="902.8" cy="318.0" r="3.6" fill="#006e69"/>
+<circle cx="950.3" cy="318.0" r="3.6" fill="#006e69"/>
+<text x="40.0" y="364" text-anchor="start" font-size="18" font-weight="700" fill="#143044">worker-b exited   /   P2 + P3</text>
+<text x="1017.0" y="364" text-anchor="end" font-size="17" font-weight="700" fill="#494b9a">14.927 s to both alerts</text>
+<line x1="100.0" y1="530" x2="1002.5" y2="530" stroke="#d9e3e5" stroke-width="1"/>
+<text x="83.0" y="535" text-anchor="end" font-size="14" font-weight="400" fill="#425c68">0</text>
+<line x1="100.0" y1="495" x2="1002.5" y2="495" stroke="#d9e3e5" stroke-width="1"/>
+<text x="83.0" y="500" text-anchor="end" font-size="14" font-weight="400" fill="#425c68">30</text>
+<line x1="100.0" y1="460" x2="1002.5" y2="460" stroke="#d9e3e5" stroke-width="1"/>
+<text x="83.0" y="465" text-anchor="end" font-size="14" font-weight="400" fill="#425c68">60</text>
+<line x1="100.0" y1="425" x2="1002.5" y2="425" stroke="#d9e3e5" stroke-width="1"/>
+<text x="83.0" y="430" text-anchor="end" font-size="14" font-weight="400" fill="#425c68">90</text>
+<line x1="100.0" y1="390" x2="1002.5" y2="390" stroke="#d9e3e5" stroke-width="1"/>
+<text x="83.0" y="395" text-anchor="end" font-size="14" font-weight="400" fill="#425c68">120</text>
+<text x="100.0" y="551" text-anchor="middle" font-size="14" font-weight="400" fill="#425c68">0</text>
+<text x="242.5" y="551" text-anchor="middle" font-size="14" font-weight="400" fill="#425c68">15</text>
+<text x="385.0" y="551" text-anchor="middle" font-size="14" font-weight="400" fill="#425c68">30</text>
+<text x="527.5" y="551" text-anchor="middle" font-size="14" font-weight="400" fill="#425c68">45</text>
+<text x="670.0" y="551" text-anchor="middle" font-size="14" font-weight="400" fill="#425c68">60</text>
+<text x="812.5" y="551" text-anchor="middle" font-size="14" font-weight="400" fill="#425c68">75</text>
+<text x="955.0" y="551" text-anchor="middle" font-size="14" font-weight="400" fill="#425c68">90</text>
+<line x1="241.8" y1="386" x2="241.8" y2="530" stroke="#494b9a" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="249.8" y="402" text-anchor="start" font-size="14" font-weight="600" fill="#494b9a">14.9 s</text>
+<polyline points="144.8,518.3 192.3,505.5 239.8,492.7 287.3,479.8 334.8,467.0 382.3,454.2 429.8,441.3 477.3,428.5 524.8,415.7 572.3,530.0 619.8,530.0 667.3,530.0 714.8,530.0 762.3,530.0 809.8,530.0 857.3,530.0 904.8,530.0 952.3,530.0" stroke="#ae3d13" fill="none" stroke-width="2.8"/>
+<circle cx="144.8" cy="518.3" r="3.6" fill="#ae3d13"/>
+<circle cx="192.3" cy="505.5" r="3.6" fill="#ae3d13"/>
+<circle cx="239.8" cy="492.7" r="3.6" fill="#ae3d13"/>
+<circle cx="287.3" cy="479.8" r="3.6" fill="#ae3d13"/>
+<circle cx="334.8" cy="467.0" r="3.6" fill="#ae3d13"/>
+<circle cx="382.3" cy="454.2" r="3.6" fill="#ae3d13"/>
+<circle cx="429.8" cy="441.3" r="3.6" fill="#ae3d13"/>
+<circle cx="477.3" cy="428.5" r="3.6" fill="#ae3d13"/>
+<circle cx="524.8" cy="415.7" r="3.6" fill="#ae3d13"/>
+<circle cx="572.3" cy="530.0" r="3.6" fill="#ae3d13"/>
+<circle cx="619.8" cy="530.0" r="3.6" fill="#ae3d13"/>
+<circle cx="667.3" cy="530.0" r="3.6" fill="#ae3d13"/>
+<circle cx="714.8" cy="530.0" r="3.6" fill="#ae3d13"/>
+<circle cx="762.3" cy="530.0" r="3.6" fill="#ae3d13"/>
+<circle cx="809.8" cy="530.0" r="3.6" fill="#ae3d13"/>
+<circle cx="857.3" cy="530.0" r="3.6" fill="#ae3d13"/>
+<circle cx="904.8" cy="530.0" r="3.6" fill="#ae3d13"/>
+<circle cx="952.3" cy="530.0" r="3.6" fill="#ae3d13"/>
+<polyline points="144.8,530.0 192.3,530.0 239.8,530.0 287.3,530.0 334.8,530.0 382.3,530.0 429.8,530.0 477.3,530.0 524.8,530.0 572.3,530.0 619.8,530.0 667.3,530.0 714.8,530.0 762.3,530.0 809.8,530.0 857.3,530.0 904.8,530.0 952.3,530.0" stroke="#006e69" fill="none" stroke-width="2.8"/>
+<circle cx="144.8" cy="530.0" r="3.6" fill="#006e69"/>
+<circle cx="192.3" cy="530.0" r="3.6" fill="#006e69"/>
+<circle cx="239.8" cy="530.0" r="3.6" fill="#006e69"/>
+<circle cx="287.3" cy="530.0" r="3.6" fill="#006e69"/>
+<circle cx="334.8" cy="530.0" r="3.6" fill="#006e69"/>
+<circle cx="382.3" cy="530.0" r="3.6" fill="#006e69"/>
+<circle cx="429.8" cy="530.0" r="3.6" fill="#006e69"/>
+<circle cx="477.3" cy="530.0" r="3.6" fill="#006e69"/>
+<circle cx="524.8" cy="530.0" r="3.6" fill="#006e69"/>
+<circle cx="572.3" cy="530.0" r="3.6" fill="#006e69"/>
+<circle cx="619.8" cy="530.0" r="3.6" fill="#006e69"/>
+<circle cx="667.3" cy="530.0" r="3.6" fill="#006e69"/>
+<circle cx="714.8" cy="530.0" r="3.6" fill="#006e69"/>
+<circle cx="762.3" cy="530.0" r="3.6" fill="#006e69"/>
+<circle cx="809.8" cy="530.0" r="3.6" fill="#006e69"/>
+<circle cx="857.3" cy="530.0" r="3.6" fill="#006e69"/>
+<circle cx="904.8" cy="530.0" r="3.6" fill="#006e69"/>
+<circle cx="952.3" cy="530.0" r="3.6" fill="#006e69"/>
+<text x="543.0" y="582" text-anchor="middle" font-size="16" font-weight="600" fill="#143044">Seconds since Docker recorded the worker exit</text>
+<text x="39.0" y="618" text-anchor="start" font-size="15" font-weight="400" fill="#425c68">Dots are observations. Lines connect samples. Notification delivery and model latency are excluded.</text>
+</g>
+</svg>

@@ -2,6 +2,8 @@
 
 [English setup](../README.md#2-run-the-worker-locally) · [Guia em português](#guia-em-português) · [Case study](https://github.com/PedroOliveira15/incident-triage-evals-lab/blob/main/docs/telemetry/README.md) · [Measured decisions](https://github.com/PedroOliveira15/incident-triage-evals-lab/tree/main/docs/telemetry)
 
+This guide covers the v1 worker counters. For input offsets from an independent Kafka observer, use the [v2 partition study](partitions/README.md).
+
 **One worker, two separate processes.** Kafka processing never waits for an AI response. A Python collector on the private Compose network reads Prometheus. PowerShell passes three aligned scrapes to a second, local Java process. The first check is deterministic. Only a recent, isolated increase in quarantined readings or directory timeouts can reach Spring AI. A human decides what to do.
 
 ## Run both projects
@@ -51,6 +53,8 @@ The [monitoring check](../scripts/triage-export.ps1) selects these checkpoints o
 From the worker repository, run `pwsh -NoProfile -File ./scripts/verify.ps1 -Monitoring Explore -TriageJar ../incident-triage-evals-lab/target/triage-lab.jar`. Type `m` to read the most recent window without selecting a scenario. The verifier accepts `-TriageEngine qwen3` here too. A quiet window normally returns `REVIEW` without a model request. Type `b` for a burst or press Enter to remove the lab. The only published port is the temporary Grafana loopback port. No AWS deployment, model subscription or external API is required.
 
 ## Guia em português
+
+Este guia descreve os contadores do worker na versão 1. A [versão 2](partitions/README.pt-BR.md) observa as partições de entrada diretamente no Kafka.
 
 Instale Git, JDK 21, Maven 3.9+, PowerShell 7.4+ e Docker com contêineres Linux. Execute [o primeiro bloco de comandos](#run-both-projects) a partir da pasta onde guarda seus projetos. Pule os clones existentes. A execução com regras locais gera uma decisão ao vivo para a quarentena e confere as seis janelas do Prometheus. Procure `6 windows | 2 engine calls | 4 guarded`. A confirmação que falhou depois do aceite do Kafka exige revisão. O contador identifica a falha da chamada e não determina sozinho o resultado da transação.
 

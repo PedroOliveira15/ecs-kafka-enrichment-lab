@@ -95,6 +95,7 @@ object FailoverTrafficProbe {
         if (gate == null) db.publishedOnce(first)
 
         // The trigger is the return of the verified gate (or confirmed control sentinel).
+        val originMs = System.currentTimeMillis()
         val clock = FailoverTrafficClock()
         observer.startStream(clock)
         val producer = tasks.submit<List<FailoverTraffic.Delivery>> { feed.run(clock) }
@@ -176,6 +177,8 @@ object FailoverTrafficProbe {
             "exitAfterReadyMs" to gate?.let { Duration.between(it.ready, exit).toMillis() },
             "leaseAtExitMs" to gate?.let { Duration.between(exit, it.expires).toMillis().also { ms -> check(ms > 0) } },
             "publishedMs" to exit?.let { Duration.between(it, publication.published).toMillis() },
+            // Only compare epoch times within the private Docker VM (Prometheus and Docker exit).
+            "originMs" to originMs, "exitMs" to exit?.toEpochMilli(),
             "exitUs" to exitUs, "takeoverUs" to takeoverUs, "sends" to sends.map { it.row() },
             "samples" to series.map { it.row() }
         )

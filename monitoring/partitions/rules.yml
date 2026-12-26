@@ -1,0 +1,92 @@
+# One local observer, one input group and exactly four partitions. No member IDs.
+groups:
+  - name: kafka-input-progress
+    interval: 1s
+    rules:
+      # Keep the vector only where all three gauges came from the same scrape.
+      # A failed or partial scrape must never inherit offsets from the lookback.
+      - record: lab_kafka:partition_lag
+        expr: |
+          (lab_kafka_lag_records{job="partition-observer",partition=~"[0-3]"} >= 0)
+          and (lab_kafka_lag_records == lab_kafka_end_offset - lab_kafka_committed_offset)
+          and (lab_kafka_committed_offset >= 0)
+          and (lab_kafka_end_offset <= 9007199254740991)
+          and (floor(lab_kafka_committed_offset) == lab_kafka_committed_offset)
+          and (floor(lab_kafka_end_offset) == lab_kafka_end_offset)
+          and (timestamp(lab_kafka_end_offset) == timestamp(lab_kafka_committed_offset))
+          and (timestamp(lab_kafka_end_offset) == timestamp(lab_kafka_lag_records))
+          and (timestamp(lab_kafka_end_offset) == on(job, instance) group_left timestamp(up))
+
+      - record: lab_kafka:snapshot_ready
+        expr: |
+          max(
+            (up{job="partition-observer"} == 1)
+            and (lab_kafka_snapshot_up == 1)
+            and (timestamp(lab_kafka_snapshot_up) == timestamp(up))
+            and (timestamp(lab_kafka_sample_timestamp_seconds) == timestamp(up))
+            and (time() - lab_kafka_sample_timestamp_seconds >= 0)
+            and (time() - lab_kafka_sample_timestamp_seconds <= 10)
+            and on() (count(lab_kafka:partition_lag) == 4)
+          ) or on() vector(0)
+
+      # Check the observer's clock. A 1 s rule evaluation does not make a 5 s
+      # scrape into five independent samples. Reject offset resets in any lane.
+      - record: lab_kafka:pair_ready
+        expr: |
+          (
+            (lab_kafka:snapshot_ready == 1)
+            and (lab_kafka:snapshot_ready offset 5s == 1)
+            and on() (lab_kafka_sample_timestamp_seconds - lab_kafka_sample_timestamp_seconds offset 5s >= 4)
+            and on() (lab_kafka_sample_timestamp_seconds - lab_kafka_sample_timestamp_seconds offset 5s <= 6)
+            and on() (count(
+              lab_kafka:partition_lag
+              and (lab_kafka_end_offset >= lab_kafka_end_offset offset 5s)
+              and (lab_kafka_committed_offset >= lab_kafka_committed_offset offset 5s)
+            ) == 4)
+          ) or on() vector(0)
+
+      - record: lab_kafka:window_ready
+        expr: |
+          (
+            (lab_kafka:pair_ready == 1)
+            and (lab_kafka:pair_ready offset 5s == 1)
+            and (time() - timestamp(lab_kafka:pair_ready offset 5s) == 5)
+            # Recheck the older interval with the raw samples visible now. Late
+            # ingestion can change what an offset selector sees after a rule ran.
+            and on() (lab_kafka_sample_timestamp_seconds offset 5s - lab_kafka_sample_timestamp_seconds offset 10s >= 4)
+            and on() (lab_kafka_sample_timestamp_seconds offset 5s - lab_kafka_sample_timestamp_seconds offset 10s <= 6)
+            and on() (count(
+              lab_kafka:partition_lag
+              and (lab_kafka_end_offset offset 5s >= lab_kafka_end_offset offset 10s)
+              and (lab_kafka_committed_offset offset 5s >= lab_kafka_committed_offset offset 10s)
+            ) == 4)
+          ) or on() vector(0)
+
+      # Ownership is context only and may be missing during a rebalance.
+      # Preserve unknown as missing. Emit zero only for an assessed partition.
+      - record: lab_kafka:partition_stalled
+        expr: |
+          (
+            (lab_kafka:partition_lag >= bool 10)
+            * (lab_kafka_end_offset > bool lab_kafka_end_offset offset 5s)
+            * (lab_kafka_end_offset offset 5s > bool lab_kafka_end_offset offset 10s)
+            * (lab_kafka_committed_offset == bool lab_kafka_committed_offset offset 5s)
+            * (lab_kafka_committed_offset offset 5s == bool lab_kafka_committed_offset offset 10s)
+          ) and on() (lab_kafka:window_ready == 1)
+
+      - alert: KafkaInputPartitionStalled
+        expr: lab_kafka:partition_stalled == 1
+        labels:
+          severity: warning
+        annotations:
+          summary: "No commit progress on input partition {{ $labels.partition }} under traffic"
+          description: "Compare input offsets, ownership and commit cadence. A long batch can look like a stalled consumer. Verify the destination before changing timeouts."
+
+      - alert: KafkaPartitionObservationUnavailable
+        expr: lab_kafka:snapshot_ready == 0
+        for: 10s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Kafka input progress is unknown"
+          description: "Inspect the observer, scrape age and all four committed offsets. Missing offsets during warm-up do not mean zero lag."

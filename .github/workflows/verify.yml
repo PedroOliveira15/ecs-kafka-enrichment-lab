@@ -18,7 +18,7 @@ jobs:
   verify:
     name: Java 21, Kotlin, Kafka and PostgreSQL
     runs-on: ubuntu-24.04
-    timeout-minutes: 28
+    timeout-minutes: 36
 
     steps:
       - name: Check out source
@@ -50,6 +50,12 @@ jobs:
           cmp docs/continuous/summary.json "$RUNNER_TEMP/continuous-summary.json"
           python3 -B scripts/plot_continuous.py docs/continuous/results.json --check docs/continuous/traffic.svg
 
+      - name: Reconcile partition alerts, recorded live decisions and the chart
+        run: |
+          python3 -B scripts/check_partitions.py docs/partitions/results.json --live qwen3
+          python3 -B scripts/check_partitions.py docs/partitions/repeat/results.json --live qwen3
+          python3 -B scripts/plot_partitions.py --check
+
       - name: Recheck the three recorded control and crash pairs
         run: python3 -B scripts/check_failover.py docs/failover/results.json
 
@@ -69,6 +75,10 @@ jobs:
       - name: Keep sending through a worker exit and compare first committed effects
         timeout-minutes: 12
         run: pwsh -NoProfile -NonInteractive -File ./scripts/continuous.ps1 -SkipBuild -Pairs 1
+
+      - name: Detect a stalled input partition under load and check a short pause
+        timeout-minutes: 14
+        run: pwsh -NoProfile -NonInteractive -File ./scripts/partitions.ps1 -SkipBuild -Worker worker-a
 
   terraform:
     name: Terraform validation and mock plans

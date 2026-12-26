@@ -6,6 +6,8 @@
 
 How can a telecom worker drain bursts quickly while keeping idle database traffic low? This **Kotlin and Spring Boot** service enriches Kafka readings over HTTP, stores them in PostgreSQL and publishes the result from a transactional outbox. Java 21 defines the contract. Terraform models ECS Fargate.
 
+**Which partitions stopped making progress?** Across four local worker exits, Prometheus flagged just the two affected partitions in **10.367–15.043 s**. Four healthy controls and two three-second pauses produced no stall warnings. Spring AI suggested a backlog checklist in each incident. All ten runs finished with zero lag and 721 unique effects. [Inspect the evidence](docs/partitions/README.md) · [Reproduce it](#detect-a-stalled-input-partition) · [Review the architecture](docs/adr/0003-partition-progress.md).
+
 **Continuous traffic during a crash** · The queue was empty at the end of all six local runs. For fresh readings on reassigned partitions, the median p95 time to a committed effect was **45.062 s** during recovery and **0.413 s** for the same IDs in healthy controls. Each crash produced 722 outputs and 721 counter increments. [See the chart and measurements](docs/continuous/README.md) · [Run a pair](#keep-traffic-flowing-during-recovery).
 
 **Local burst benchmark** · Median burst p95 fell from **28.941 s to 884 ms**. The adaptive worker made **60 idle claims per minute**, down from 120. Shortening the fixed delay to 50 ms produced 1,177. Each variant produced **180 unique outputs from 198 inputs**. A burst included 60 new IDs and six identical replays.
@@ -30,8 +32,10 @@ flowchart LR
     P --> O["network.enriched.v1"]
     O -.-> I["Test consumer · receipt + counter"]
     P -.->|Micrometer| M["Prometheus"]
+    K -.-> B["Read-only offsets · two-worker lab"]
+    B -.-> M
     M -.-> G["Grafana"]
-    M -.-> W["3 scrapes without identifiers"]
+    M -.-> W["3 scrapes · counters or offsets"]
     W -.-> A["Rules or local Spring AI"]
     A -.-> D["Human review"]
     C -->|Retries exhausted| F["network.failed.v1"]
@@ -57,7 +61,7 @@ docker compose version
 pwsh -NoProfile -NonInteractive -File ./scripts/verify.ps1
 ```
 
-The [script](scripts/verify.ps1) builds the JAR, runs **53 JUnit tests** and starts Kafka, PostgreSQL, a [synthetic directory](fixtures/directory.py) and the packaged worker on a private Docker network. It checks topic offsets, HTTP calls, publication groups and lease expiry. The first case creates one output. A separate SQL fixture adds 34 records to exercise batching. The final check injects two database failures, reopens the consumer and compares `target/recovery.tsv` with the [recorded trace](docs/recovery.tsv). The script removes its own containers and volumes on exit.
+The [script](scripts/verify.ps1) builds the JAR, runs **63 JUnit tests** and starts Kafka, PostgreSQL, a [synthetic directory](fixtures/directory.py) and the packaged worker on a private Docker network. It checks topic offsets, HTTP calls, publication groups and lease expiry. The first case creates one output. A separate SQL fixture adds 34 records to exercise batching. The final check injects two database failures, reopens the consumer and compares `target/recovery.tsv` with the [recorded trace](docs/recovery.tsv). The script removes its own containers and volumes on exit.
 
 ```text
 PASS | API 503 then 200 | 3 Kafka inputs | 1 enriched event | 1 conflict pointer
@@ -99,6 +103,23 @@ python3 -B scripts/plot_continuous.py target/continuous.json --pairs 1 --output 
 ```
 
 Expect `PASS | Continuous traffic | 1 matched pair`, 721 committed effects per run and zero final lag on all four partitions. The script checks the control before stopping one verified worker in the crash run. Only complete series get the final filename. Open `target/traffic.svg` in a browser. For the three-pair study, omit `-Pairs 1` and both `--pairs 1` arguments. [Read the results and coverage rules](docs/continuous/README.md).
+
+### Detect a stalled input partition
+
+Use Python 3.10+ to verify five saved runs and the [chart](docs/partitions/detection.svg) offline. Replace `python3` with `python` on Windows if needed. The first command validates the saved model reports without loading a model.
+
+```sh
+python3 -B scripts/check_partitions.py docs/partitions/results.json --live qwen3
+python3 -B scripts/plot_partitions.py --check
+```
+
+For a fresh control, worker exit and short pause, start local Docker and use the build tools above.
+
+```sh
+pwsh -NoProfile -NonInteractive -File ./scripts/partitions.ps1 -Worker worker-a
+```
+
+Expect three `PASS` results with 721 effects each and a new `target/partitions-*/results.json`. Omit `-Worker worker-a` for both exits. The [walkthrough](docs/partitions/README.md) adds live triage with a local JAR, explains the 20 s detection budget and separates telemetry warnings from stalls.
 
 ### Observe a reading with Spring AI
 

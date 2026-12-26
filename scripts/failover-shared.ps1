@@ -1,4 +1,4 @@
-# Shared only by the two disposable, local failover scenarios. No application code uses this gate.
+# Shared only by the disposable, local failover scenarios. No application code uses this gate.
 $identityFormat = '{{.Id}} {{.Name}} {{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.service"}}'
 
 function Get-LocalDockerEndpoint {
@@ -20,7 +20,13 @@ function Start-LabProcess([string]$Role, [string]$MainClass) {
     $name = "$project-$Role"
     $launch = @('run','-d','-T','--no-deps','--name',$name,'--entrypoint','java',
         '-v',"$($classes):/probe:ro",'-e',"FAILOVER_MODE=$Mode",'-e','SPRING_SQL_INIT_MODE=never')
-    if ($Role -ne 'probe') { $launch += @('-e', "FAILOVER_WORKER_ID=$Role") }
+    if ($Role -ne 'probe') {
+        $launch += @('-e', "FAILOVER_WORKER_ID=$Role")
+        if ($Monitor) {
+            $launch += @('-e', "FAILOVER_LEAD=$Lead")
+            if ($ShortPause) { $launch += @('-e','FAILOVER_SHORT_PAUSE=true') }
+        }
+    }
     docker @compose @launch worker '-Dlogback.configurationFile=/probe/recovery-logback.xml' `
         '-Dloader.path=/probe' "-Dloader.main=$MainClass" -cp /app/network-worker.jar `
         org.springframework.boot.loader.launch.PropertiesLauncher | Out-Null
@@ -100,7 +106,11 @@ SELECT g.worker FROM failover_gate g JOIN event_outbox o ON o.event_id = g.event
 WHERE g.ready_at IS NOT NULL AND g.killed_at IS NULL AND o.published_at IS NULL
   AND o.attempts = 1 AND o.available_at > clock_timestamp();
 '@
-            if ($owner) { $code = Stop-GatedWorker $owner }
+            if ($owner) {
+                if ($Monitor -and $owner -cne $Lead) { throw 'The expected test publisher did not reach the gate.' }
+                $code = Stop-GatedWorker $owner
+                if ($Monitor -and $TriageJar) { Invoke-PartitionTriage }
+            }
             elseif ($clock.Elapsed.TotalSeconds -gt $gateTimeout) { throw 'Timed out waiting for the ACK barrier.' }
         }
         $status = docker --host $endpoint inspect --type container --format '{{.State.Status}} {{.State.ExitCode}}' $containers.probe
@@ -128,11 +138,20 @@ WHERE g.ready_at IS NOT NULL AND g.killed_at IS NULL AND o.published_at IS NULL
     return $row
 }
 
-function Invoke-FailoverRound([int]$Pair, [ValidateSet('control','crash')][string]$Mode, [switch]$Continuous) {
+function Invoke-FailoverRound(
+    [int]$Pair, [ValidateSet('control','crash')][string]$Mode, [switch]$Continuous,
+    [switch]$Monitor, [ValidateSet('worker-a','worker-b')][string]$Lead = 'worker-a', [switch]$ShortPause
+) {
+    if (($Monitor -and !$Continuous) -or ($ShortPause -and (!$Monitor -or $Mode -cne 'control'))) {
+        throw 'Invalid partition exercise.'
+    }
     $scenario = $Continuous ? 'CONTINUOUS' : 'FAILOVER'
     $probe = $Continuous ? 'dev.pedro.network.FailoverTrafficProbe' : 'dev.pedro.network.FailoverProbe'
     $project = 'enrichment-ha-' + [guid]::NewGuid().ToString('N')
     $compose = @('--host',$endpoint,'compose','--project-name',$project,'--file','compose.yaml')
+    if ($Monitor) {
+        $compose += @('--file','compose.monitoring.yaml','--file','compose.partitions.yaml')
+    }
     $containers = @{}
     Write-Host "Pair $Pair | $Mode | $project"
     $env:LAB_DB_PASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
@@ -148,10 +167,15 @@ function Invoke-FailoverRound([int]$Pair, [ValidateSet('control','crash')][strin
                 --create --topic $topic --partitions $partitions --replication-factor 1 | Out-Host
         }
         docker @compose build --quiet worker | Out-Null
+        if ($Monitor) {
+            docker @compose up --build -d --wait --wait-timeout 90 partition-observer prometheus grafana | Out-Host
+        }
         Start-LabProcess worker-a dev.pedro.failover.FailoverWorker
         Start-LabProcess worker-b dev.pedro.failover.FailoverWorker
         Start-LabProcess probe $probe
-        Wait-LabProbe
+        $result = Wait-LabProbe
+        if ($Monitor) { Save-PartitionObservation $result }
+        return $result
     } catch {
         # Do not dump the environment, broker logs, SQL parameters or message bodies.
         foreach ($role in $containers.Keys) {
