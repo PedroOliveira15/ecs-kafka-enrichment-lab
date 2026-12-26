@@ -1,6 +1,7 @@
 package dev.pedro.network
 
 import org.apache.kafka.clients.admin.Admin
+import org.apache.kafka.clients.consumer.CloseOptions
 import org.apache.kafka.clients.consumer.ConsumerRecord
 import org.apache.kafka.clients.consumer.KafkaConsumer
 import org.apache.kafka.clients.producer.KafkaProducer
@@ -46,7 +47,7 @@ internal class FailoverKafka : AutoCloseable {
 
     override fun close() {
         val timeout = Duration.ofSeconds(5)
-        reader.close(timeout)
+        reader.close(CloseOptions.timeout(timeout))
         producer.close(timeout)
         admin.close(timeout)
     }
