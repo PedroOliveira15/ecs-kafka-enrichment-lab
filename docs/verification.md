@@ -13,6 +13,10 @@ The [verification script](../scripts/verify.ps1) starts a fresh Compose project 
 | [Prometheus exporter](../scripts/test_prometheus_windows.py) | 7 Python checks passed |
 | [Downstream receipt validation](../src/test/kotlin/dev/pedro/network/ReadingInboxTest.kt) | 3 passed |
 | [Terraform mock plans](../infra/tests/safety.tftest.hcl) | 6 passed |
+| [ACK barrier](../src/test/kotlin/dev/pedro/failover/FailoverWorkerTest.kt) | 5 passed |
+| [Workload and per-ID reconciliation](../src/test/kotlin/dev/pedro/network/FailoverWorkloadTest.kt) | 3 passed |
+| [Offline failover verifier](../scripts/test_check_failover.py) | 8 Python checks passed |
+| [Two-worker recovery](failover/README.md) | Three control and three crash runs. All four input partitions caught up in each run. |
 | Docker integration | HTTP recovery, duplicate and conflict handling, leases, batch size, metrics and dashboard queries passed |
 | [Post-acknowledgment recovery](recovery.md) | Kafka offsets 35 and 36, one receipt, one increment and zero pending entries |
 
@@ -50,8 +54,8 @@ The [SQL fixture](../fixtures/backlog.sql) inserts 34 additional outbox rows in 
 
 In the separate interactive exercise, pressing `b` sent 60 additional readings through Kafka. The database moved from 35 to 95 confirmed events. Closing the prompt removed the temporary dashboard and the Compose project.
 
-The total of **39 JUnit tests, 7 Python tests and 6 Terraform tests** excludes these integration checks, the three CSV validations and the measured traffic. Unit tests simulate failed futures, a synchronous send failure, an exhausted budget, a stale marker and a failed confirmation transaction. The integration test does not force a crash at a specific instruction.
+The total of **47 JUnit tests, 15 Python tests and 6 Terraform tests** excludes these integration checks, the three CSV validations and the measured traffic. Unit tests simulate failed futures, a synchronous send failure, an exhausted budget, a stale marker and a failed confirmation transaction. The separate [worker crash experiment](failover/README.md) stops one publisher between the Kafka acknowledgment and SQL confirmation. It reuses the same packaged service and leaves the lease clock untouched.
 
-The Terraform checks cover private networking, zero tasks, non-root execution, secret references, pinned image digests, HTTPS, PostgreSQL certificate verification and subnet count. No broker failover, crash during publication or real AWS permissions were tested.
+The Terraform checks cover private networking, zero tasks, non-root execution, secret references, pinned image digests, HTTPS, PostgreSQL certificate verification and subnet count. Broker failover and real AWS permissions remain outside these checks.
 
 [Run the checks](../README.md#2-run-the-worker-locally) · [Como executar](../README.pt-BR.md#2-execute-o-serviço-localmente)

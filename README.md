@@ -10,6 +10,8 @@ How can a telecom worker drain bursts quickly while keeping idle database traffi
 
 **Recovery after a Kafka acknowledgment** · PostgreSQL rolled back the first publication marker. A retry placed the same reading at offsets **35 and 36**. The consumer incremented its counter **once**, even after reading the first offset again. [Inspect all six checkpoints](docs/recovery.md).
 
+**Two workers, four input partitions** · After a forced exit, the surviving worker processed new readings on the lost partitions. Across three local crash runs, each had **1,001 output records and 1,000 committed effects**. The matching controls each had 1,000 of both. [Review the measurements](docs/failover/README.md) · [Read the decision](docs/adr/0001-worker-failover.md).
+
 **Spring AI triage** · A read-only Prometheus capture feeds the [Incident Triage Lab](https://github.com/PedroOliveira15/incident-triage-evals-lab). It distinguishes quarantined readings from a directory timeout. Post-acknowledgment failures and overlapping signals go directly to human review. [Reproduce the integration](docs/telemetry.md).
 
 [Measurements and raw data](docs/benchmark.md) · [Operating guide](docs/operations.md) · [Integration evidence](docs/verification.md) · [Security boundaries](SECURITY.md)
@@ -53,7 +55,7 @@ docker compose version
 pwsh -NoProfile -NonInteractive -File ./scripts/verify.ps1
 ```
 
-The [script](scripts/verify.ps1) builds the JAR, runs **39 JUnit tests** and starts Kafka, PostgreSQL, a [synthetic directory](fixtures/directory.py) and the packaged worker on a private Docker network. It checks topic offsets, HTTP calls, publication groups and lease expiry. The first case creates one output. A separate SQL fixture adds 34 records to exercise batching. The final check injects two database failures, reopens the consumer and compares `target/recovery.tsv` with the [recorded trace](docs/recovery.tsv). The script removes its own containers and volumes on exit.
+The [script](scripts/verify.ps1) builds the JAR, runs **47 JUnit tests** and starts Kafka, PostgreSQL, a [synthetic directory](fixtures/directory.py) and the packaged worker on a private Docker network. It checks topic offsets, HTTP calls, publication groups and lease expiry. The first case creates one output. A separate SQL fixture adds 34 records to exercise batching. The final check injects two database failures, reopens the consumer and compares `target/recovery.tsv` with the [recorded trace](docs/recovery.tsv). The script removes its own containers and volumes on exit.
 
 ```text
 PASS | API 503 then 200 | 3 Kafka inputs | 1 enriched event | 1 conflict pointer
@@ -65,6 +67,17 @@ PASS | Recovery | 2 Kafka offsets | 1 receipt | 1 counter increment | 0 pending
 ```
 
 To run only the Java and Kotlin build and unit tests, use `mvn -B -ntp -C "-DfailIfNoTests=true" clean verify`. To verify that build with Docker, run `pwsh -NoProfile -File ./scripts/verify.ps1 -SkipBuild`.
+
+### Test a worker crash
+
+Install **Python 3.10+** in addition to the tools above. From the project root, verify the saved study offline, then run a fresh control and crash. On Windows use `python` if `python3` is unavailable. To select another interpreter, append `-Python /path/to/python` to the PowerShell command.
+
+```sh
+python3 -B scripts/check_failover.py docs/failover/results.json
+pwsh -NoProfile -NonInteractive -File ./scripts/failover.ps1 -Pairs 1
+```
+
+Expect `PASS | Failover | 1 matched pair`, zero lag on all four input partitions and one effect per ID. The script stops only the disposable worker parked after the Kafka ACK. Omit `-Pairs 1` for the [three-pair study](docs/failover/README.md). Each run uses a fresh private stack and writes the latest completed pairs to `target/failover.json`. The archived file stays unchanged.
 
 ### Observe a reading with Spring AI
 

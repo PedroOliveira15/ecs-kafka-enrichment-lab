@@ -10,6 +10,8 @@ Como processar uma rajada de leituras rapidamente e reduzir as consultas ao banc
 
 **Recuperação após o aceite do Kafka** · O PostgreSQL desfez a primeira confirmação de publicação. Na nova tentativa, uma leitura apareceu nos offsets **35 e 36**. O consumidor registrou **um único incremento**, mesmo ao reler o primeiro offset. [Veja as seis etapas e os dados do teste](docs/recovery.pt-BR.md).
 
+**Duas réplicas, quatro partições de entrada** · Após a interrupção de um processo, a réplica restante processou novas leituras nas partições que assumiu. Cada uma das três execuções locais com falha gerou **1.001 registros de saída e 1.000 efeitos confirmados**. Cada controle gerou 1.000 de ambos. [Consulte as medições](docs/failover/README.md) e [a decisão de arquitetura](docs/adr/0001-worker-failover.md) em inglês.
+
 **Triagem com Spring AI** · O Prometheus distingue uma leitura em quarentena de um timeout no inventário. O [laboratório de triagem](https://github.com/PedroOliveira15/incident-triage-evals-lab) avalia os dados com regras locais ou com Qwen3 no Ollama. A falha de confirmação no PostgreSQL e sinais conflitantes seguem para revisão humana sem chamar o modelo. [Veja como reproduzir](docs/telemetry.md#guia-em-português).
 
 [Medição e dados brutos](docs/benchmark.md) · [Guia operacional](docs/operations.md) · [Evidências da integração](docs/verification.md) · [Limites de segurança](SECURITY.md)
@@ -53,7 +55,7 @@ docker compose version
 pwsh -NoProfile -NonInteractive -File ./scripts/verify.ps1
 ```
 
-O [script](scripts/verify.ps1) empacota o JAR, executa **39 testes JUnit** e inicia Kafka, PostgreSQL, um [serviço de inventário simulado](fixtures/directory.py) e a aplicação em uma rede Docker privada. Ele verifica os tópicos, as consultas HTTP e a validade das reservas. O primeiro caso gera uma saída. Uma segunda carga de 34 registros adicionados por SQL testa a publicação em lotes. Por fim, o teste de recuperação força duas falhas no banco, reabre o consumidor e compara o arquivo `target/recovery.tsv` com [a evidência publicada](docs/recovery.tsv). O script remove os contêineres e volumes que criou.
+O [script](scripts/verify.ps1) empacota o JAR, executa **47 testes JUnit** e inicia Kafka, PostgreSQL, um [serviço de inventário simulado](fixtures/directory.py) e a aplicação em uma rede Docker privada. Ele verifica os tópicos, as consultas HTTP e a validade das reservas. O primeiro caso gera uma saída. Uma segunda carga de 34 registros adicionados por SQL testa a publicação em lotes. Por fim, o teste de recuperação força duas falhas no banco, reabre o consumidor e compara o arquivo `target/recovery.tsv` com [a evidência publicada](docs/recovery.tsv). O script remove os contêineres e volumes que criou.
 
 ```text
 PASS | API 503 then 200 | 3 Kafka inputs | 1 enriched event | 1 conflict pointer
@@ -65,6 +67,17 @@ PASS | Recovery | 2 Kafka offsets | 1 receipt | 1 counter increment | 0 pending
 ```
 
 Para compilar o código Java e Kotlin e rodar apenas os testes unitários, execute `mvn -B -ntp -C "-DfailIfNoTests=true" clean verify`. Para testar esse pacote com Docker, use `pwsh -NoProfile -File ./scripts/verify.ps1 -SkipBuild`.
+
+### Teste a queda de uma réplica
+
+Instale também o **Python 3.10 ou superior**. Na raiz do projeto, confira a evidência salva sem precisar do Docker e depois execute um controle e uma queda. No Windows, use `python` se o comando `python3` estiver indisponível. Para escolher outro interpretador, acrescente `-Python caminho/do/python` ao comando do PowerShell.
+
+```sh
+python3 -B scripts/check_failover.py docs/failover/results.json
+pwsh -NoProfile -NonInteractive -File ./scripts/failover.ps1 -Pairs 1
+```
+
+Espere a mensagem `PASS | Failover | 1 matched pair`, atraso zero nas quatro partições e um único efeito por ID. O script interrompe somente o worker descartável que chegou à barreira após o aceite do Kafka. Omita `-Pairs 1` para repetir os [três pares do estudo](docs/failover/README.md). Cada execução usa uma rede privada nova. Os pares concluídos ficam em `target/failover.json`. O arquivo publicado permanece intacto.
 
 ### Observe uma leitura com o Spring AI
 

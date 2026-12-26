@@ -37,8 +37,11 @@ jobs:
           cache-jdk: false
           cache-read-only: ${{ github.event_name != 'push' }}
 
-      - name: Test Prometheus parsing, sample alignment and counter guards
-        run: python3 -B -m unittest discover -s scripts -p 'test_prometheus_windows.py' -v
+      - name: Test Prometheus parsing and per-ID failover evidence
+        run: python3 -B -m unittest discover -s scripts -p 'test_*.py' -v
+
+      - name: Recheck the three recorded control and crash pairs
+        run: python3 -B scripts/check_failover.py docs/failover/results.json
 
       - name: Recalculate the recorded burst and idle results
         run: pwsh -NoProfile -NonInteractive -File ./scripts/compare.ps1
@@ -48,6 +51,10 @@ jobs:
 
       - name: Verify Kafka recovery, Grafana and the six Prometheus capture windows
         run: pwsh -NoProfile -NonInteractive -File ./scripts/verify.ps1 -SkipBuild -Monitoring Check
+
+      - name: Run a live control and kill one of two workers after the Kafka ACK
+        timeout-minutes: 9
+        run: pwsh -NoProfile -NonInteractive -File ./scripts/failover.ps1 -SkipBuild -Pairs 1
 
   terraform:
     name: Terraform validation and mock plans
