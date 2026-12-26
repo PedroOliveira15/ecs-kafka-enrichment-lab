@@ -53,21 +53,6 @@ WHERE event_id IN ('backlog-01','backlog-34') ORDER BY event_id;
     Write-Host 'PASS | Backlog | 16 + 16 + 1 rows | expired lease reclaimed | active lease respected | 35 unique outputs'
 }
 
-function Test-WorkerPackage {
-    # Never ship the SQL triggers or the test consumer in the runnable image.
-    $jar = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath 'target/network-worker.jar').Path)
-    try {
-        $forbidden = @('inbox.sql', 'recovery.sql', 'recovery-logback.xml')
-        foreach ($entry in $jar.Entries) {
-            if ($entry.Name -in $forbidden -or $entry.Name -match '^(ReadingInbox|RecoveryProbe|RecoveryFixture).*\.class$') {
-                throw 'Test-only recovery code was packaged with the worker.'
-            }
-        }
-    } finally {
-        $jar.Dispose()
-    }
-}
-
 function Test-PostAckRecovery {
     $classes = (Resolve-Path -LiteralPath 'target/test-classes').Path
     # Run test-only Kotlin against the packaged worker's dependencies on the same private network.
@@ -151,6 +136,7 @@ try {
         mvn -B -ntp -C "-DfailIfNoTests=true" clean verify
     }
     if (-not (Test-Path -LiteralPath 'target/network-worker.jar' -PathType Leaf)) { throw 'Package the service first.' }
+    . ./scripts/worker-package.ps1
     Test-WorkerPackage
     $started = $true
     docker @compose up -d --wait --wait-timeout 150 kafka postgres directory
