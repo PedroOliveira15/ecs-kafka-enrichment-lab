@@ -1,6 +1,6 @@
 # ADR 0001 · Observe worker loss between Kafka acknowledgment and outbox confirmation
 
-**Status** · Proposed for [issue #1](https://github.com/PedroOliveira15/ecs-kafka-enrichment-lab/issues/1)
+**Status** · Implemented in [PR #2](https://github.com/PedroOliveira15/ecs-kafka-enrichment-lab/pull/2) for [issue #1](https://github.com/PedroOliveira15/ecs-kafka-enrichment-lab/issues/1)
 
 **Date** · 2026-12-26
 
@@ -37,6 +37,10 @@ Run a matched control and crash in separate private Compose projects. Start two 
 The additional test takes at least one natural recovery interval. CI checks a single pair and revalidates the [six archived observations](../failover/results.json). The local study uses three pairs. Timings describe observations on one Docker host, including polling and scheduling delays. They define no availability target.
 
 The downstream guarantee covers the [inbox and counter](../../src/test/kotlin/dev/pedro/network/ReadingInbox.kt) in the same PostgreSQL transaction for as long as receipts are retained. An external side effect needs its own deduplication mechanism. This experiment does not exercise broker loss, database failover, ECS replacement, AWS IAM or cross-region recovery.
+
+## Follow-up
+
+The first reading travels alone. This test deliberately waits for stable ownership before sending the rest of the workload. It establishes takeover and de-duplication. [ADR 0002](0002-continuous-traffic.md) covers the separate question of how long fresh readings wait when input continues throughout a crash.
 
 ## Reversal
 

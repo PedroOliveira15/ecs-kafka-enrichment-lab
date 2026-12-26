@@ -6,7 +6,9 @@
 
 How can a telecom worker drain bursts quickly while keeping idle database traffic low? This **Kotlin and Spring Boot** service enriches Kafka readings over HTTP, stores them in PostgreSQL and publishes the result from a transactional outbox. Java 21 defines the contract. Terraform models ECS Fargate.
 
-**Local result** · Median burst p95 fell from **28.941 s to 884 ms**. The adaptive worker made **60 idle claims per minute**, down from 120. Shortening the fixed delay to 50 ms produced 1,177. Each variant produced **180 unique outputs from 198 inputs**. A burst included 60 new IDs and six identical replays.
+**Continuous traffic during a crash** · The queue was empty at the end of all six local runs. For fresh readings on reassigned partitions, the median p95 time to a committed effect was **45.062 s** during recovery and **0.413 s** for the same IDs in healthy controls. Each crash produced 722 outputs and 721 counter increments. [See the chart and measurements](docs/continuous/README.md) · [Run a pair](#keep-traffic-flowing-during-recovery).
+
+**Local burst benchmark** · Median burst p95 fell from **28.941 s to 884 ms**. The adaptive worker made **60 idle claims per minute**, down from 120. Shortening the fixed delay to 50 ms produced 1,177. Each variant produced **180 unique outputs from 198 inputs**. A burst included 60 new IDs and six identical replays.
 
 **Recovery after a Kafka acknowledgment** · PostgreSQL rolled back the first publication marker. A retry placed the same reading at offsets **35 and 36**. The consumer incremented its counter **once**, even after reading the first offset again. [Inspect all six checkpoints](docs/recovery.md).
 
@@ -16,7 +18,7 @@ How can a telecom worker drain bursts quickly while keeping idle database traffi
 
 [Measurements and raw data](docs/benchmark.md) · [Operating guide](docs/operations.md) · [Integration evidence](docs/verification.md) · [Security boundaries](SECURITY.md)
 
-The [publisher](src/main/kotlin/dev/pedro/network/OutboxPublisher.kt) leases up to **16 rows** per claim. It waits 5 ms after productive work and backs off to 1 s when idle. A fresh reading can therefore wait almost a second after a quiet period. A failed HTTP lookup and a conflicting replay have separate [recovery checks](docs/verification.md).
+The [publisher](src/main/kotlin/dev/pedro/network/OutboxPublisher.kt) leases up to **16 rows** per claim. It waits 5 ms after productive work and backs off to 1 s when idle. A fresh reading can wait for the next poll before publication and confirmation add their own latency. A failed HTTP lookup and a conflicting replay have separate [recovery checks](docs/verification.md).
 
 ```mermaid
 flowchart LR
@@ -55,7 +57,7 @@ docker compose version
 pwsh -NoProfile -NonInteractive -File ./scripts/verify.ps1
 ```
 
-The [script](scripts/verify.ps1) builds the JAR, runs **47 JUnit tests** and starts Kafka, PostgreSQL, a [synthetic directory](fixtures/directory.py) and the packaged worker on a private Docker network. It checks topic offsets, HTTP calls, publication groups and lease expiry. The first case creates one output. A separate SQL fixture adds 34 records to exercise batching. The final check injects two database failures, reopens the consumer and compares `target/recovery.tsv` with the [recorded trace](docs/recovery.tsv). The script removes its own containers and volumes on exit.
+The [script](scripts/verify.ps1) builds the JAR, runs **53 JUnit tests** and starts Kafka, PostgreSQL, a [synthetic directory](fixtures/directory.py) and the packaged worker on a private Docker network. It checks topic offsets, HTTP calls, publication groups and lease expiry. The first case creates one output. A separate SQL fixture adds 34 records to exercise batching. The final check injects two database failures, reopens the consumer and compares `target/recovery.tsv` with the [recorded trace](docs/recovery.tsv). The script removes its own containers and volumes on exit.
 
 ```text
 PASS | API 503 then 200 | 3 Kafka inputs | 1 enriched event | 1 conflict pointer
@@ -78,6 +80,25 @@ pwsh -NoProfile -NonInteractive -File ./scripts/failover.ps1 -Pairs 1
 ```
 
 Expect `PASS | Failover | 1 matched pair`, zero lag on all four input partitions and one effect per ID. The script stops only the disposable worker parked after the Kafka ACK. Omit `-Pairs 1` for the [three-pair study](docs/failover/README.md). Each run uses a fresh private stack and writes the latest completed pairs to `target/failover.json`. The archived file stays unchanged.
+
+### Keep traffic flowing during recovery
+
+Use the prerequisites above plus **Python 3.10+**. From the directory with `pom.xml`, check the three archived pairs and their chart offline with Python alone. On Windows, replace `python3` with `python` or your Python executable.
+
+```sh
+python3 -B scripts/check_continuous.py docs/continuous/results.json
+python3 -B scripts/plot_continuous.py docs/continuous/results.json --check docs/continuous/traffic.svg
+```
+
+For a fresh control and crash, start Docker and run the commands below. Each arm sends 720 new readings over 90 seconds, 72 exact replays and one isolated reading before the stream. Allow a few extra minutes for builds, warm-up and cleanup. Use `-Python /path/to/python` if needed.
+
+```sh
+pwsh -NoProfile -NonInteractive -File ./scripts/continuous.ps1 -Pairs 1
+python3 -B scripts/check_continuous.py target/continuous.json --pairs 1 --summary target/summary.json
+python3 -B scripts/plot_continuous.py target/continuous.json --pairs 1 --output target/traffic.svg
+```
+
+Expect `PASS | Continuous traffic | 1 matched pair`, 721 committed effects per run and zero final lag on all four partitions. The script checks the control before stopping one verified worker in the crash run. Only complete series get the final filename. Open `target/traffic.svg` in a browser. For the three-pair study, omit `-Pairs 1` and both `--pairs 1` arguments. [Read the results and coverage rules](docs/continuous/README.md).
 
 ### Observe a reading with Spring AI
 

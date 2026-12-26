@@ -49,6 +49,6 @@ foreach ($variant in 'Original','Fixed50','Adaptive') {
 pwsh -NoProfile -File ./scripts/compare.ps1 -Root $run
 ```
 
-`Original` and `Fixed50` extract `59f1c307`. Only `Fixed50` changes the timer in that disposable archive. `Adaptive` extracts the current committed HEAD. The measured application revision was `f8a342b2`. The documentation and harness commits following that revision leave the measured application unchanged. Uncommitted files are excluded. Add `-Offline` when Maven dependencies and images are cached.
+`Original` and `Fixed50` extract `59f1c307`. Only `Fixed50` changes the timer in that disposable archive. `Adaptive` extracts the current committed HEAD. The measured application revision was `f8a342b2`. Later versions include additional instrumentation. Keep the printed revision with each new run and compare its measurements separately from the archived CSV files. Uncommitted files are excluded. Add `-Offline` when Maven dependencies and images are cached.
 
 Expect a `PASS` line with counts per configuration and three CSVs in each folder. A ZIP snapshot lacks Git history, but can run the included evidence check. The benchmark creates no AWS resources. The measured setup used JDK 21.0.2 for the build, Maven 3.9.11, PowerShell 7.7, Docker 29.9.3 with Compose 5.7.1, Kafka 4.4.0 and PostgreSQL 17.12. Docker reported 16 virtual CPUs and 15.6 GiB of shared capacity.

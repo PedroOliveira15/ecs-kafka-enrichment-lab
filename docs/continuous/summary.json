@@ -1,0 +1,1265 @@
+{
+  "schema": 1,
+  "pairs": [
+    {
+      "pair": 1,
+      "victim": "worker-a",
+      "lost": [
+        0,
+        1
+      ],
+      "retained": [
+        2,
+        3
+      ],
+      "exitUs": 1832988,
+      "takeoverUs": 48766823,
+      "assignmentUs": 46933835,
+      "publishedMs": 44067,
+      "leaseAtExitMs": 43910,
+      "crash": {
+        "producer": {
+          "unique": 720,
+          "replays": 72,
+          "missed": 0,
+          "firstSendUs": 1894,
+          "lastSendUs": 89500404,
+          "lastAckUs": 89506909,
+          "uniquePerSecond": 8.0,
+          "recordsPerSecond": 8.8,
+          "slipUs": {
+            "count": 792,
+            "p50": 458.0,
+            "p95": 1117,
+            "max": 5042
+          },
+          "ackDelayUs": {
+            "count": 792,
+            "p50": 7332.0,
+            "p95": 10732,
+            "max": 22188
+          }
+        },
+        "lag": {
+          "count": 182,
+          "slots": 182,
+          "skipped": 0,
+          "complete": 182,
+          "valid": [
+            182,
+            182,
+            182,
+            182
+          ],
+          "unknown": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "peak": [
+            105,
+            106,
+            3,
+            3
+          ],
+          "firstUs": 20282,
+          "lastUs": 90502170,
+          "maxGapUs": 585641,
+          "maxKnownGapUs": [
+            585641,
+            585641,
+            585641,
+            585641
+          ],
+          "drainedUs": 90003227
+        },
+        "sentinelOffsets": [
+          4,
+          189
+        ],
+        "completeInWindow": 94,
+        "overlap": [
+          94,
+          94,
+          94,
+          94
+        ],
+        "after": [
+          79,
+          78,
+          81,
+          81
+        ],
+        "cut": [
+          {
+            "mark": 109,
+            "ids": 98,
+            "groupUs": 50004875,
+            "effectsUs": 49754806,
+            "groupAfterTakeoverUs": 1238052,
+            "effectsAfterTakeoverUs": 987983
+          },
+          {
+            "mark": 108,
+            "ids": 98,
+            "groupUs": 50503677,
+            "effectsUs": 50505977,
+            "groupAfterTakeoverUs": 1736854,
+            "effectsAfterTakeoverUs": 1739154
+          },
+          {
+            "mark": 108,
+            "ids": 98,
+            "groupUs": 49002990,
+            "effectsUs": 48833087,
+            "groupAfterTakeoverUs": 236167,
+            "effectsAfterTakeoverUs": 66264
+          },
+          {
+            "mark": 108,
+            "ids": 98,
+            "groupUs": 49002990,
+            "effectsUs": 48833842,
+            "groupAfterTakeoverUs": 236167,
+            "effectsAfterTakeoverUs": 67019
+          }
+        ],
+        "uncompleted": 0,
+        "latencyUs": {
+          "all": {
+            "count": 376,
+            "p50": 850199.5,
+            "p95": 43237770,
+            "max": 47784017
+          },
+          "lost": {
+            "count": 188,
+            "p50": 24536509.0,
+            "p95": 45313516,
+            "max": 47784017
+          },
+          "retained": {
+            "count": 188,
+            "p50": 223966.5,
+            "p95": 411499,
+            "max": 445788
+          },
+          "partitions": [
+            {
+              "count": 94,
+              "p50": 24149630.0,
+              "p95": 45234556,
+              "max": 47230776
+            },
+            {
+              "count": 94,
+              "p50": 24916983.5,
+              "p95": 45812154,
+              "max": 47784017
+            },
+            {
+              "count": 94,
+              "p50": 223561.5,
+              "p95": 411183,
+              "max": 443969
+            },
+            {
+              "count": 94,
+              "p50": 224388.5,
+              "p95": 411521,
+              "max": 445788
+            }
+          ]
+        },
+        "streamUs": {
+          "all": {
+            "count": 720,
+            "p50": 348638.0,
+            "p95": 39745147,
+            "max": 48769185
+          },
+          "lost": {
+            "count": 360,
+            "p50": 4333677.0,
+            "p95": 44236108,
+            "max": 48769185
+          },
+          "retained": {
+            "count": 360,
+            "p50": 223966.5,
+            "p95": 410372,
+            "max": 1031583
+          },
+          "partitions": [
+            {
+              "count": 180,
+              "p50": 3955320.0,
+              "p95": 43736919,
+              "max": 48229074
+            },
+            {
+              "count": 180,
+              "p50": 4712401.0,
+              "p95": 44342367,
+              "max": 48769185
+            },
+            {
+              "count": 180,
+              "p50": 223561.5,
+              "p95": 409113,
+              "max": 1030876
+            },
+            {
+              "count": 180,
+              "p50": 224388.5,
+              "p95": 410409,
+              "max": 1031583
+            }
+          ]
+        }
+      },
+      "control": {
+        "producer": {
+          "unique": 720,
+          "replays": 72,
+          "missed": 0,
+          "firstSendUs": 4755,
+          "lastSendUs": 89500441,
+          "lastAckUs": 89508832,
+          "uniquePerSecond": 8.0,
+          "recordsPerSecond": 8.8,
+          "slipUs": {
+            "count": 792,
+            "p50": 458.0,
+            "p95": 835,
+            "max": 6177
+          },
+          "ackDelayUs": {
+            "count": 792,
+            "p50": 7024.5,
+            "p95": 9597,
+            "max": 136289
+          }
+        },
+        "lag": {
+          "count": 182,
+          "slots": 182,
+          "skipped": 0,
+          "complete": 182,
+          "valid": [
+            182,
+            182,
+            182,
+            182
+          ],
+          "unknown": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "peak": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "firstUs": 84923,
+          "lastUs": 90504055,
+          "maxGapUs": 503482,
+          "maxKnownGapUs": [
+            503482,
+            503482,
+            503482,
+            503482
+          ],
+          "drainedUs": 90003133
+        },
+        "sentinelOffsets": [
+          4
+        ],
+        "completeInWindow": 94,
+        "overlap": [
+          94,
+          94,
+          94,
+          94
+        ],
+        "after": [
+          81,
+          81,
+          81,
+          81
+        ],
+        "cut": [
+          {
+            "mark": 109,
+            "ids": 98,
+            "groupUs": 49003279,
+            "effectsUs": 48859589,
+            "groupAfterTakeoverUs": 236456,
+            "effectsAfterTakeoverUs": 92766
+          },
+          {
+            "mark": 108,
+            "ids": 98,
+            "groupUs": 49003279,
+            "effectsUs": 48861142,
+            "groupAfterTakeoverUs": 236456,
+            "effectsAfterTakeoverUs": 94319
+          },
+          {
+            "mark": 108,
+            "ids": 98,
+            "groupUs": 49003279,
+            "effectsUs": 48860123,
+            "groupAfterTakeoverUs": 236456,
+            "effectsAfterTakeoverUs": 93300
+          },
+          {
+            "mark": 108,
+            "ids": 98,
+            "groupUs": 49003279,
+            "effectsUs": 48860599,
+            "groupAfterTakeoverUs": 236456,
+            "effectsAfterTakeoverUs": 93776
+          }
+        ],
+        "uncompleted": 0,
+        "latencyUs": {
+          "all": {
+            "count": 376,
+            "p50": 214287.0,
+            "p95": 412943,
+            "max": 424201
+          },
+          "lost": {
+            "count": 188,
+            "p50": 213994.5,
+            "p95": 412571,
+            "max": 421454
+          },
+          "retained": {
+            "count": 188,
+            "p50": 214467.5,
+            "p95": 413384,
+            "max": 424201
+          },
+          "partitions": [
+            {
+              "count": 94,
+              "p50": 213385.5,
+              "p95": 412028,
+              "max": 420171
+            },
+            {
+              "count": 94,
+              "p50": 214576.0,
+              "p95": 413329,
+              "max": 421454
+            },
+            {
+              "count": 94,
+              "p50": 213821.5,
+              "p95": 411166,
+              "max": 420530
+            },
+            {
+              "count": 94,
+              "p50": 215234.0,
+              "p95": 415767,
+              "max": 424201
+            }
+          ]
+        },
+        "streamUs": {
+          "all": {
+            "count": 720,
+            "p50": 211438.5,
+            "p95": 409819,
+            "max": 424201
+          },
+          "lost": {
+            "count": 360,
+            "p50": 211597.0,
+            "p95": 409819,
+            "max": 421454
+          },
+          "retained": {
+            "count": 360,
+            "p50": 211438.5,
+            "p95": 409424,
+            "max": 424201
+          },
+          "partitions": [
+            {
+              "count": 180,
+              "p50": 210988.0,
+              "p95": 408260,
+              "max": 420171
+            },
+            {
+              "count": 180,
+              "p50": 212292.5,
+              "p95": 410229,
+              "max": 421454
+            },
+            {
+              "count": 180,
+              "p50": 210792.5,
+              "p95": 408011,
+              "max": 420530
+            },
+            {
+              "count": 180,
+              "p50": 212165.5,
+              "p95": 410493,
+              "max": 424201
+            }
+          ]
+        }
+      }
+    },
+    {
+      "pair": 2,
+      "victim": "worker-a",
+      "lost": [
+        0,
+        1
+      ],
+      "retained": [
+        2,
+        3
+      ],
+      "exitUs": 2032728,
+      "takeoverUs": 47904946,
+      "assignmentUs": 45872218,
+      "publishedMs": 43727,
+      "leaseAtExitMs": 43561,
+      "crash": {
+        "producer": {
+          "unique": 720,
+          "replays": 72,
+          "missed": 0,
+          "firstSendUs": 1876,
+          "lastSendUs": 89501238,
+          "lastAckUs": 89507887,
+          "uniquePerSecond": 8.0,
+          "recordsPerSecond": 8.8,
+          "slipUs": {
+            "count": 792,
+            "p50": 479.0,
+            "p95": 1013,
+            "max": 2651
+          },
+          "ackDelayUs": {
+            "count": 792,
+            "p50": 7519.0,
+            "p95": 11140,
+            "max": 20883
+          }
+        },
+        "lag": {
+          "count": 182,
+          "slots": 182,
+          "skipped": 0,
+          "complete": 182,
+          "valid": [
+            182,
+            182,
+            182,
+            182
+          ],
+          "unknown": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "peak": [
+            102,
+            103,
+            1,
+            1
+          ],
+          "firstUs": 20992,
+          "lastUs": 90502582,
+          "maxGapUs": 505708,
+          "maxKnownGapUs": [
+            505708,
+            505708,
+            505708,
+            505708
+          ],
+          "drainedUs": 90002938
+        },
+        "sentinelOffsets": [
+          4,
+          191
+        ],
+        "completeInWindow": 91,
+        "overlap": [
+          91,
+          91,
+          91,
+          91
+        ],
+        "after": [
+          81,
+          81,
+          83,
+          83
+        ],
+        "cut": [
+          {
+            "mark": 107,
+            "ids": 96,
+            "groupUs": 49004615,
+            "effectsUs": 48532186,
+            "groupAfterTakeoverUs": 1099669,
+            "effectsAfterTakeoverUs": 627240
+          },
+          {
+            "mark": 106,
+            "ids": 96,
+            "groupUs": 49004615,
+            "effectsUs": 48995459,
+            "groupAfterTakeoverUs": 1099669,
+            "effectsAfterTakeoverUs": 1090513
+          },
+          {
+            "mark": 106,
+            "ids": 96,
+            "groupUs": 48004405,
+            "effectsUs": 47841124,
+            "groupAfterTakeoverUs": 99459,
+            "effectsAfterTakeoverUs": 0
+          },
+          {
+            "mark": 106,
+            "ids": 96,
+            "groupUs": 48004405,
+            "effectsUs": 47842127,
+            "groupAfterTakeoverUs": 99459,
+            "effectsAfterTakeoverUs": 0
+          }
+        ],
+        "uncompleted": 0,
+        "latencyUs": {
+          "all": {
+            "count": 364,
+            "p50": 731841.5,
+            "p95": 41606887,
+            "max": 46056500
+          },
+          "lost": {
+            "count": 182,
+            "p50": 23543203.5,
+            "p95": 43736286,
+            "max": 46056500
+          },
+          "retained": {
+            "count": 182,
+            "p50": 222171.5,
+            "p95": 415950,
+            "max": 431887
+          },
+          "partitions": [
+            {
+              "count": 91,
+              "p50": 23301930,
+              "p95": 43736286,
+              "max": 45733317
+            },
+            {
+              "count": 91,
+              "p50": 23784477,
+              "p95": 44081385,
+              "max": 46056500
+            },
+            {
+              "count": 91,
+              "p50": 221762,
+              "p95": 414634,
+              "max": 430599
+            },
+            {
+              "count": 91,
+              "p50": 222581,
+              "p95": 416398,
+              "max": 431887
+            }
+          ]
+        },
+        "streamUs": {
+          "all": {
+            "count": 720,
+            "p50": 352948.0,
+            "p95": 38153177,
+            "max": 47045200
+          },
+          "lost": {
+            "count": 360,
+            "p50": 2499909.0,
+            "p95": 42596238,
+            "max": 47045200
+          },
+          "retained": {
+            "count": 360,
+            "p50": 220668.5,
+            "p95": 419781,
+            "max": 917105
+          },
+          "partitions": [
+            {
+              "count": 180,
+              "p50": 2274362.0,
+              "p95": 42238380,
+              "max": 46731841
+            },
+            {
+              "count": 180,
+              "p50": 2725387.5,
+              "p95": 42596238,
+              "max": 47045200
+            },
+            {
+              "count": 180,
+              "p50": 220442.0,
+              "p95": 418235,
+              "max": 911463
+            },
+            {
+              "count": 180,
+              "p50": 221078.0,
+              "p95": 419800,
+              "max": 917105
+            }
+          ]
+        }
+      },
+      "control": {
+        "producer": {
+          "unique": 720,
+          "replays": 72,
+          "missed": 0,
+          "firstSendUs": 4011,
+          "lastSendUs": 89500518,
+          "lastAckUs": 89507056,
+          "uniquePerSecond": 8.0,
+          "recordsPerSecond": 8.8,
+          "slipUs": {
+            "count": 792,
+            "p50": 454.0,
+            "p95": 1081,
+            "max": 17292
+          },
+          "ackDelayUs": {
+            "count": 792,
+            "p50": 7527.0,
+            "p95": 10721,
+            "max": 265668
+          }
+        },
+        "lag": {
+          "count": 182,
+          "slots": 182,
+          "skipped": 0,
+          "complete": 182,
+          "valid": [
+            182,
+            182,
+            182,
+            182
+          ],
+          "unknown": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "peak": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "firstUs": 93137,
+          "lastUs": 90504078,
+          "maxGapUs": 504751,
+          "maxKnownGapUs": [
+            504751,
+            504751,
+            504751,
+            504751
+          ],
+          "drainedUs": 90003522
+        },
+        "sentinelOffsets": [
+          4
+        ],
+        "completeInWindow": 91,
+        "overlap": [
+          91,
+          91,
+          91,
+          91
+        ],
+        "after": [
+          83,
+          83,
+          83,
+          83
+        ],
+        "cut": [
+          {
+            "mark": 107,
+            "ids": 96,
+            "groupUs": 48003453,
+            "effectsUs": 47546033,
+            "groupAfterTakeoverUs": 98507,
+            "effectsAfterTakeoverUs": 0
+          },
+          {
+            "mark": 106,
+            "ids": 96,
+            "groupUs": 48003453,
+            "effectsUs": 47547323,
+            "groupAfterTakeoverUs": 98507,
+            "effectsAfterTakeoverUs": 0
+          },
+          {
+            "mark": 106,
+            "ids": 96,
+            "groupUs": 48003453,
+            "effectsUs": 47546721,
+            "groupAfterTakeoverUs": 98507,
+            "effectsAfterTakeoverUs": 0
+          },
+          {
+            "mark": 106,
+            "ids": 96,
+            "groupUs": 48003453,
+            "effectsUs": 47547959,
+            "groupAfterTakeoverUs": 98507,
+            "effectsAfterTakeoverUs": 0
+          }
+        ],
+        "uncompleted": 0,
+        "latencyUs": {
+          "all": {
+            "count": 364,
+            "p50": 232682.5,
+            "p95": 414616,
+            "max": 435727
+          },
+          "lost": {
+            "count": 182,
+            "p50": 233502.5,
+            "p95": 414616,
+            "max": 435727
+          },
+          "retained": {
+            "count": 182,
+            "p50": 231657.5,
+            "p95": 413460,
+            "max": 434409
+          },
+          "partitions": [
+            {
+              "count": 91,
+              "p50": 231808,
+              "p95": 414616,
+              "max": 433632
+            },
+            {
+              "count": 91,
+              "p50": 235197,
+              "p95": 415788,
+              "max": 435727
+            },
+            {
+              "count": 91,
+              "p50": 229758,
+              "p95": 413460,
+              "max": 431556
+            },
+            {
+              "count": 91,
+              "p50": 233557,
+              "p95": 414952,
+              "max": 434409
+            }
+          ]
+        },
+        "streamUs": {
+          "all": {
+            "count": 720,
+            "p50": 197521.5,
+            "p95": 410923,
+            "max": 435727
+          },
+          "lost": {
+            "count": 360,
+            "p50": 197963.5,
+            "p95": 410854,
+            "max": 435727
+          },
+          "retained": {
+            "count": 360,
+            "p50": 195008.5,
+            "p95": 410923,
+            "max": 434409
+          },
+          "partitions": [
+            {
+              "count": 180,
+              "p50": 194045.5,
+              "p95": 410445,
+              "max": 433632
+            },
+            {
+              "count": 180,
+              "p50": 200401.0,
+              "p95": 410854,
+              "max": 435727
+            },
+            {
+              "count": 180,
+              "p50": 193410.0,
+              "p95": 409040,
+              "max": 431556
+            },
+            {
+              "count": 180,
+              "p50": 195872.5,
+              "p95": 411243,
+              "max": 434409
+            }
+          ]
+        }
+      }
+    },
+    {
+      "pair": 3,
+      "victim": "worker-a",
+      "lost": [
+        0,
+        1
+      ],
+      "retained": [
+        2,
+        3
+      ],
+      "exitUs": 1423627,
+      "takeoverUs": 48072766,
+      "assignmentUs": 46649139,
+      "publishedMs": 44249,
+      "leaseAtExitMs": 44208,
+      "crash": {
+        "producer": {
+          "unique": 720,
+          "replays": 72,
+          "missed": 0,
+          "firstSendUs": 1965,
+          "lastSendUs": 89500495,
+          "lastAckUs": 89507725,
+          "uniquePerSecond": 8.0,
+          "recordsPerSecond": 8.8,
+          "slipUs": {
+            "count": 792,
+            "p50": 525.5,
+            "p95": 1102,
+            "max": 3813
+          },
+          "ackDelayUs": {
+            "count": 792,
+            "p50": 7950.5,
+            "p95": 11808,
+            "max": 24489
+          }
+        },
+        "lag": {
+          "count": 182,
+          "slots": 182,
+          "skipped": 0,
+          "complete": 182,
+          "valid": [
+            182,
+            182,
+            182,
+            182
+          ],
+          "unknown": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "peak": [
+            103,
+            104,
+            2,
+            2
+          ],
+          "firstUs": 19694,
+          "lastUs": 90502740,
+          "maxGapUs": 544350,
+          "maxKnownGapUs": [
+            544350,
+            544350,
+            544350,
+            544350
+          ],
+          "drainedUs": 90003921
+        },
+        "sentinelOffsets": [
+          4,
+          189
+        ],
+        "completeInWindow": 94,
+        "overlap": [
+          94,
+          94,
+          94,
+          94
+        ],
+        "after": [
+          81,
+          79,
+          82,
+          82
+        ],
+        "cut": [
+          {
+            "mark": 108,
+            "ids": 97,
+            "groupUs": 49003538,
+            "effectsUs": 49003679,
+            "groupAfterTakeoverUs": 930772,
+            "effectsAfterTakeoverUs": 930913
+          },
+          {
+            "mark": 107,
+            "ids": 97,
+            "groupUs": 50004500,
+            "effectsUs": 49697764,
+            "groupAfterTakeoverUs": 1931734,
+            "effectsAfterTakeoverUs": 1624998
+          },
+          {
+            "mark": 107,
+            "ids": 97,
+            "groupUs": 48504409,
+            "effectsUs": 48249036,
+            "groupAfterTakeoverUs": 431643,
+            "effectsAfterTakeoverUs": 176270
+          },
+          {
+            "mark": 107,
+            "ids": 97,
+            "groupUs": 48504409,
+            "effectsUs": 48250463,
+            "groupAfterTakeoverUs": 431643,
+            "effectsAfterTakeoverUs": 177697
+          }
+        ],
+        "uncompleted": 0,
+        "latencyUs": {
+          "all": {
+            "count": 376,
+            "p50": 710492.5,
+            "p95": 42759790,
+            "max": 47518838
+          },
+          "lost": {
+            "count": 188,
+            "p50": 24227362.5,
+            "p95": 45062155,
+            "max": 47518838
+          },
+          "retained": {
+            "count": 188,
+            "p50": 237631.5,
+            "p95": 400324,
+            "max": 417634
+          },
+          "partitions": [
+            {
+              "count": 94,
+              "p50": 23824798.0,
+              "p95": 44756485,
+              "max": 46752317
+            },
+            {
+              "count": 94,
+              "p50": 24630711.5,
+              "p95": 45548388,
+              "max": 47518838
+            },
+            {
+              "count": 94,
+              "p50": 236949.5,
+              "p95": 399075,
+              "max": 416689
+            },
+            {
+              "count": 94,
+              "p50": 238336.0,
+              "p95": 403417,
+              "max": 417634
+            }
+          ]
+        },
+        "streamUs": {
+          "all": {
+            "count": 720,
+            "p50": 354736.0,
+            "p95": 38771724,
+            "max": 48017831
+          },
+          "lost": {
+            "count": 360,
+            "p50": 3563454.5,
+            "p95": 43259619,
+            "max": 48017831
+          },
+          "retained": {
+            "count": 360,
+            "p50": 224849.0,
+            "p95": 401942,
+            "max": 1211008
+          },
+          "partitions": [
+            {
+              "count": 180,
+              "p50": 3216435.5,
+              "p95": 42759790,
+              "max": 47251291
+            },
+            {
+              "count": 180,
+              "p50": 3911043.5,
+              "p95": 43593545,
+              "max": 48017831
+            },
+            {
+              "count": 180,
+              "p50": 224462.0,
+              "p95": 401161,
+              "max": 1210048
+            },
+            {
+              "count": 180,
+              "p50": 225531.0,
+              "p95": 403417,
+              "max": 1211008
+            }
+          ]
+        }
+      },
+      "control": {
+        "producer": {
+          "unique": 720,
+          "replays": 72,
+          "missed": 0,
+          "firstSendUs": 3118,
+          "lastSendUs": 89500346,
+          "lastAckUs": 89506930,
+          "uniquePerSecond": 8.0,
+          "recordsPerSecond": 8.8,
+          "slipUs": {
+            "count": 792,
+            "p50": 422.0,
+            "p95": 940,
+            "max": 4688
+          },
+          "ackDelayUs": {
+            "count": 792,
+            "p50": 7542.5,
+            "p95": 9839,
+            "max": 52533
+          }
+        },
+        "lag": {
+          "count": 182,
+          "slots": 182,
+          "skipped": 0,
+          "complete": 182,
+          "valid": [
+            182,
+            182,
+            182,
+            182
+          ],
+          "unknown": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "peak": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "firstUs": 42154,
+          "lastUs": 90502975,
+          "maxGapUs": 508699,
+          "maxKnownGapUs": [
+            508699,
+            508699,
+            508699,
+            508699
+          ],
+          "drainedUs": 90003765
+        },
+        "sentinelOffsets": [
+          4
+        ],
+        "completeInWindow": 94,
+        "overlap": [
+          94,
+          94,
+          94,
+          94
+        ],
+        "after": [
+          82,
+          82,
+          82,
+          82
+        ],
+        "cut": [
+          {
+            "mark": 108,
+            "ids": 97,
+            "groupUs": 48503489,
+            "effectsUs": 48352483,
+            "groupAfterTakeoverUs": 430723,
+            "effectsAfterTakeoverUs": 279717
+          },
+          {
+            "mark": 107,
+            "ids": 97,
+            "groupUs": 48503489,
+            "effectsUs": 48354374,
+            "groupAfterTakeoverUs": 430723,
+            "effectsAfterTakeoverUs": 281608
+          },
+          {
+            "mark": 107,
+            "ids": 97,
+            "groupUs": 48503489,
+            "effectsUs": 48353598,
+            "groupAfterTakeoverUs": 430723,
+            "effectsAfterTakeoverUs": 280832
+          },
+          {
+            "mark": 107,
+            "ids": 97,
+            "groupUs": 48503489,
+            "effectsUs": 48355303,
+            "groupAfterTakeoverUs": 430723,
+            "effectsAfterTakeoverUs": 282537
+          }
+        ],
+        "uncompleted": 0,
+        "latencyUs": {
+          "all": {
+            "count": 376,
+            "p50": 169784.5,
+            "p95": 388085,
+            "max": 426013
+          },
+          "lost": {
+            "count": 188,
+            "p50": 169784.5,
+            "p95": 388285,
+            "max": 426013
+          },
+          "retained": {
+            "count": 188,
+            "p50": 169967.0,
+            "p95": 387351,
+            "max": 425147
+          },
+          "partitions": [
+            {
+              "count": 94,
+              "p50": 169123.5,
+              "p95": 386911,
+              "max": 423982
+            },
+            {
+              "count": 94,
+              "p50": 171288.0,
+              "p95": 388642,
+              "max": 426013
+            },
+            {
+              "count": 94,
+              "p50": 169032.5,
+              "p95": 386236,
+              "max": 424462
+            },
+            {
+              "count": 94,
+              "p50": 171319.5,
+              "p95": 388799,
+              "max": 425147
+            }
+          ]
+        },
+        "streamUs": {
+          "all": {
+            "count": 720,
+            "p50": 206218.5,
+            "p95": 392058,
+            "max": 426013
+          },
+          "lost": {
+            "count": 360,
+            "p50": 205715.0,
+            "p95": 392058,
+            "max": 426013
+          },
+          "retained": {
+            "count": 360,
+            "p50": 206930.5,
+            "p95": 391507,
+            "max": 425147
+          },
+          "partitions": [
+            {
+              "count": 180,
+              "p50": 204211.5,
+              "p95": 391012,
+              "max": 423982
+            },
+            {
+              "count": 180,
+              "p50": 207096.0,
+              "p95": 392058,
+              "max": 426013
+            },
+            {
+              "count": 180,
+              "p50": 205578.0,
+              "p95": 391505,
+              "max": 424462
+            },
+            {
+              "count": 180,
+              "p50": 208032.5,
+              "p95": 392561,
+              "max": 425147
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -6,7 +6,9 @@
 
 Como processar uma rajada de leituras rapidamente e reduzir as consultas ao banco quando a fila está vazia? Este serviço em **Kotlin e Spring Boot** recebe eventos Kafka, consulta um inventário por HTTP e grava o resultado no PostgreSQL. O publicador lê a tabela de saída (outbox) e envia os dados enriquecidos ao Kafka. Java 21 define o contrato. O Terraform descreve o destino no ECS Fargate.
 
-**Resultado local** · A mediana dos p95 caiu de **28,941 s para 884 ms**. O número de consultas de reserva com a fila vazia caiu de **120 para 60 por minuto**. A versão com intervalo fixo de 50 ms fez 1.177. Cada versão produziu **180 saídas únicas para 198 entradas**. Cada lote de teste tinha 60 IDs novos e seis repetições idênticas.
+**Tráfego contínuo durante a queda** · A fila terminou vazia nas seis execuções locais. Para as leituras novas nas partições transferidas, a mediana dos p95 até o primeiro efeito confirmado foi de **45,062 s** durante a recuperação e **0,413 s** para os mesmos IDs nos controles. Cada queda gerou 722 saídas e 721 incrementos. [Veja o gráfico e os dados](docs/continuous/README.pt-BR.md) · [Execute um par](#mantenha-o-tráfego-durante-a-recuperação).
+
+**Desempenho local em rajadas** · A mediana dos p95 caiu de **28,941 s para 884 ms**. O número de consultas de reserva com a fila vazia caiu de **120 para 60 por minuto**. A versão com intervalo fixo de 50 ms fez 1.177. Cada versão produziu **180 saídas únicas para 198 entradas**. Cada lote de teste tinha 60 IDs novos e seis repetições idênticas.
 
 **Recuperação após o aceite do Kafka** · O PostgreSQL desfez a primeira confirmação de publicação. Na nova tentativa, uma leitura apareceu nos offsets **35 e 36**. O consumidor registrou **um único incremento**, mesmo ao reler o primeiro offset. [Veja as seis etapas e os dados do teste](docs/recovery.pt-BR.md).
 
@@ -16,7 +18,7 @@ Como processar uma rajada de leituras rapidamente e reduzir as consultas ao banc
 
 [Medição e dados brutos](docs/benchmark.md) · [Guia operacional](docs/operations.md) · [Evidências da integração](docs/verification.md) · [Limites de segurança](SECURITY.md)
 
-O [publicador](src/main/kotlin/dev/pedro/network/OutboxPublisher.kt) reserva até **16 linhas** de uma vez. Após um lote bem-sucedido, espera 5 ms. Com a fila vazia, aumenta a espera até 1 s. Por isso, a primeira leitura depois de uma pausa pode esperar quase um segundo. Há [testes separados](docs/verification.md) para falha HTTP e reenvio com dados conflitantes.
+O [publicador](src/main/kotlin/dev/pedro/network/OutboxPublisher.kt) reserva até **16 linhas** de uma vez. Após um lote bem-sucedido, espera 5 ms. Com a fila vazia, aumenta a espera até 1 s. Depois de uma pausa, a primeira leitura pode esperar pela próxima consulta e ainda precisa ser publicada e confirmada. Há [testes separados](docs/verification.md) para falha HTTP e reenvio com dados conflitantes.
 
 ```mermaid
 flowchart LR
@@ -55,7 +57,7 @@ docker compose version
 pwsh -NoProfile -NonInteractive -File ./scripts/verify.ps1
 ```
 
-O [script](scripts/verify.ps1) empacota o JAR, executa **47 testes JUnit** e inicia Kafka, PostgreSQL, um [serviço de inventário simulado](fixtures/directory.py) e a aplicação em uma rede Docker privada. Ele verifica os tópicos, as consultas HTTP e a validade das reservas. O primeiro caso gera uma saída. Uma segunda carga de 34 registros adicionados por SQL testa a publicação em lotes. Por fim, o teste de recuperação força duas falhas no banco, reabre o consumidor e compara o arquivo `target/recovery.tsv` com [a evidência publicada](docs/recovery.tsv). O script remove os contêineres e volumes que criou.
+O [script](scripts/verify.ps1) empacota o JAR, executa **53 testes JUnit** e inicia Kafka, PostgreSQL, um [serviço de inventário simulado](fixtures/directory.py) e a aplicação em uma rede Docker privada. Ele verifica os tópicos, as consultas HTTP e a validade das reservas. O primeiro caso gera uma saída. Uma segunda carga de 34 registros adicionados por SQL testa a publicação em lotes. Por fim, o teste de recuperação força duas falhas no banco, reabre o consumidor e compara o arquivo `target/recovery.tsv` com [a evidência publicada](docs/recovery.tsv). O script remove os contêineres e volumes que criou.
 
 ```text
 PASS | API 503 then 200 | 3 Kafka inputs | 1 enriched event | 1 conflict pointer
@@ -78,6 +80,25 @@ pwsh -NoProfile -NonInteractive -File ./scripts/failover.ps1 -Pairs 1
 ```
 
 Espere a mensagem `PASS | Failover | 1 matched pair`, atraso zero nas quatro partições e um único efeito por ID. O script interrompe somente o worker descartável que chegou à barreira após o aceite do Kafka. Omita `-Pairs 1` para repetir os [três pares do estudo](docs/failover/README.md). Cada execução usa uma rede privada nova. Os pares concluídos ficam em `target/failover.json`. O arquivo publicado permanece intacto.
+
+### Mantenha o tráfego durante a recuperação
+
+Use os pré-requisitos acima e **Python 3.10+**. Na pasta que contém o `pom.xml`, confira os três pares arquivados e o gráfico. Esta etapa usa apenas Python e funciona sem internet. No Windows, substitua `python3` por `python` ou pelo caminho do executável.
+
+```sh
+python3 -B scripts/check_continuous.py docs/continuous/results.json
+python3 -B scripts/plot_continuous.py docs/continuous/results.json --check docs/continuous/traffic.svg
+```
+
+Para executar um novo controle e uma queda, inicie o Docker. Cada rodada envia uma leitura isolada antes do fluxo, 720 leituras novas em 90 segundos e 72 reenvios idênticos. Reserve alguns minutos adicionais para a compilação, o aquecimento e a limpeza. Use `-Python /caminho/do/python` se necessário.
+
+```sh
+pwsh -NoProfile -NonInteractive -File ./scripts/continuous.ps1 -Pairs 1
+python3 -B scripts/check_continuous.py target/continuous.json --pairs 1 --summary target/summary.json
+python3 -B scripts/plot_continuous.py target/continuous.json --pairs 1 --output target/traffic.svg
+```
+
+Espere `PASS | Continuous traffic | 1 matched pair`, 721 incrementos por execução e atraso final zero nas quatro partições. O script valida o controle antes de interromper uma réplica verificada no cenário de falha. Somente séries completas recebem o nome de arquivo final. Abra `target/traffic.svg` no navegador. Para reproduzir os três pares, omita `-Pairs 1` e as duas ocorrências de `--pairs 1`. [Consulte os resultados e os critérios de cobertura](docs/continuous/README.pt-BR.md).
 
 ### Observe uma leitura com o Spring AI
 
