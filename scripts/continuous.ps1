@@ -10,16 +10,18 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 
 . "$PSScriptRoot/failover-shared.ps1"
-$endpoint = Get-LocalDockerEndpoint
-& $Python -B -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)'
 $previous = $env:LAB_DB_PASSWORD
 Push-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 try {
+    # Invalidate any previous result before preflight. Only a fully verified series gets the final name.
+    $result = Join-Path (Get-Location).Path 'target/continuous.json'
+    $candidate = Join-Path (Get-Location).Path 'target/continuous.candidate.json'
+    if ([IO.File]::Exists($result)) { [IO.File]::Move($result, $candidate, $true) }
+    $endpoint = Get-LocalDockerEndpoint
+    & $Python -B -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)'
     if (-not $SkipBuild) { mvn -B -ntp -C "-DfailIfNoTests=true" verify }
     $classes = (Resolve-Path -LiteralPath 'target/test-classes').Path
     $runs = @()
-    # Only a completed pair goes into the comparison. Never reuse evidence from an earlier run.
-    '{"schema":1,"runs":[]}' | Set-Content -LiteralPath target/continuous.json -Encoding utf8NoBOM
     . ./scripts/worker-package.ps1
     Test-WorkerPackage
     foreach ($pair in 1..$Pairs) {
@@ -32,9 +34,11 @@ try {
         $runs += $control
         $runs += Invoke-FailoverRound $pair crash -Continuous
         [ordered]@{ schema = 1; runs = $runs } | ConvertTo-Json -Depth 8 -Compress |
-            Set-Content -LiteralPath target/continuous.json -Encoding utf8NoBOM
-        & $Python -B scripts/check_continuous.py target/continuous.json --pairs $pair
+            Set-Content -LiteralPath $candidate -Encoding utf8NoBOM
+        & $Python -B scripts/check_continuous.py $candidate --pairs $pair
     }
+    [IO.File]::Move($candidate, $result)
+    Write-Host "Verified $Pairs pair(s) in target/continuous.json"
 } finally {
     $env:LAB_DB_PASSWORD = $previous
     Pop-Location

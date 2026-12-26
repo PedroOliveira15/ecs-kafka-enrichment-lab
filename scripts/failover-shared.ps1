@@ -123,7 +123,8 @@ WHERE g.ready_at IS NOT NULL AND g.killed_at IS NULL AND o.published_at IS NULL
     }
     $row['pair'] = $Pair
     $row['exitCode'] = $code
-    Write-Host "PASS | $Mode | $($row.counter) effects | lag $($row.lag -join ',') | sentinel offsets $($row.sentinelOffsets -join ',')"
+    $statusLabel = $Continuous ? 'PROBE' : 'PASS'
+    Write-Host "$statusLabel | $Mode | $($row.counter) effects | lag $($row.lag -join ',') | sentinel offsets $($row.sentinelOffsets -join ',')"
     return $row
 }
 

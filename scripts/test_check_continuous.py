@@ -172,6 +172,29 @@ class ContinuousTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "sampled offset"):
             report(runs)
 
+    def test_omitted_half_second_slots_are_counted(self):
+        runs = sample()
+        del runs[1]["samples"][20]
+        lag = report(runs)["crash"]["lag"]
+        self.assertEqual((lag["slots"], lag["skipped"], lag["complete"]), (181, 1, 180))
+        runs = sample()
+        runs[1]["samples"] = runs[1]["samples"][::4]
+        with self.assertRaisesRegex(ValueError, "coverage"):
+            report(runs)
+
+    def test_alternating_unknown_positions_do_not_erase_the_reassigned_group(self):
+        runs = sample()
+        for i, obs in enumerate(runs[1]["samples"][:-1]):
+            obs[2][2 + i % 2] = None
+        with self.assertRaisesRegex(ValueError, "coverage"):
+            report(runs)
+
+    def test_traffic_without_any_lag_observation_inside_the_window_is_inconclusive(self):
+        runs = sample()
+        runs[1]["takeoverUs"] = 1_010_000
+        with self.assertRaisesRegex(ValueError, "overlap sampling"):
+            report(runs)
+
     def test_exact_replays_offsets_and_producer_timestamps(self):
         for index, column, bad in ((40, 0, 6), (1, 1, 0), (4, 2, 2), (4, 3, 499_999),
                                    (4, 4, 499_999), (0, 3, False), (-1, 4, 92_000_001)):

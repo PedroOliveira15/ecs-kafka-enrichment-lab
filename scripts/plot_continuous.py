@@ -5,7 +5,7 @@ from html import escape
 from math import ceil
 from pathlib import Path
 
-from check_continuous import read_evidence, verify
+from check_continuous import PERIOD_US, read_evidence, verify
 
 
 INK, MUTED, GRID = "#132f44", "#435e70", "#d2dfe6"
@@ -23,7 +23,12 @@ def lag_series(samples, group):
 def line_path(series, x, y):
     path = []
     command = "M"
+    previous_slot = -1
     for when, value in series:
+        slot = round(when * 1_000_000) // PERIOD_US
+        if slot > previous_slot + 1:
+            command = "M"
+        previous_slot = slot
         if value is None:
             command = "M"
             continue
@@ -111,7 +116,7 @@ def render(data, pairs=3):
                 label(anchor, row, seconds(value), 17, INK, 700 if arm == "crash" else 400, "end")
 
     rule(30, 528, 1170)
-    label(30, 555, "Horizontal axis in seconds from traffic start. Missing positions interrupt the line.", 17, MUTED)
+    label(30, 555, "Horizontal axis in seconds from traffic start. Missing samples or positions interrupt the line.", 17, MUTED)
     label(30, 581, "p95 measures first send to inbox commit return for IDs first sent in the shaded window, matched in the control.", 17, MUTED)
     out += ["</g>", "</svg>"]
     return "\n".join(out) + "\n"

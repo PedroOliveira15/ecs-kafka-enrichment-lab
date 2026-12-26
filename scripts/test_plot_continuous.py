@@ -14,6 +14,10 @@ class ContinuousChartTest(unittest.TestCase):
         self.assertEqual(points, [(0.0, 4), (0.5, None), (1.0, 4)])
         self.assertEqual(line_path(points, float, float), "M0.0 4.0 M1.0 4.0")
 
+    def test_lines_do_not_bridge_a_missing_time_slot(self):
+        path = line_path([(0.01, 12), (0.52, 14), (1.53, 19)], float, float)
+        self.assertEqual(path, "M0.0 12.0 L0.5 14.0 M1.5 19.0")
+
     def test_only_verified_pairs_can_be_rendered(self):
         source = {"schema": 1, "runs": list(sample())}
         svg = render(source, 1)

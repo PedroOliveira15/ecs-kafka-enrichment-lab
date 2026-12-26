@@ -130,6 +130,10 @@ def check_sends(run):
     return list(first.values()), producer
 
 
+def complete_samples(samples):
+    return [at for at, end, saved in samples if None not in end and None not in saved]
+
+
 def check_samples(run, last_ack):
     samples = run["samples"]
     if not isinstance(samples, list) or not 1 <= len(samples) <= 1024:
@@ -169,11 +173,16 @@ def check_samples(run, last_ack):
         previous = at
     if samples[-1][1:] != [END, END] or previous < max(DURATION_US, last_ack, max(run["commitsUs"])):
         raise ValueError("Missing final stable sample after completion")
-    if max(gaps) > SLACK_US:
+    # The probe schedules from the previous end time and never backfills a missed slot.
+    slots = previous // PERIOD_US + 1
+    completed = complete_samples(samples)
+    occupied = {at // PERIOD_US for at, _, _ in samples}
+    if len(occupied) != len(samples) or 100 * len(completed) < 95 * slots or max(gaps) > SLACK_US:
         raise ValueError("Inadequate sampling coverage")
     if run["mode"] == "control" and max(drained, max(run["commitsUs"])) > DURATION_US + SLACK_US:
         raise ValueError("Control failed to drain at the offered rate")
-    return dict(count=len(samples), valid=valid, unknown=[len(samples) - n for n in valid], peak=peak,
+    return dict(count=len(samples), slots=slots, skipped=slots - len(samples), complete=len(completed),
+                valid=valid, unknown=[len(samples) - n for n in valid], peak=peak,
                 firstUs=samples[0][0], lastUs=previous, maxGapUs=max_gap, maxKnownGapUs=gaps, drainedUs=drained)
 
 
@@ -209,13 +218,18 @@ def compare(run, checked, cohort, lost, retained, exit_us, takeover):
                         groupAfterTakeoverUs=max(0, group - takeover),
                         effectsAfterTakeoverUs=max(0, effects - takeover)))
 
+    # A valid end state cannot substitute for observing the actual recovery window.
+    observed = sum(exit_us < at < takeover for at in complete_samples(run["samples"]))
+    if 100 * observed < 95 * max(1, (takeover - exit_us) // PERIOD_US):
+        raise ValueError("Inadequate overlap sampling coverage")
+
     def latencies(rows):
         def stats(partitions):
             return distribution(commits[number - 2] - sent for number, p, _, sent, _ in rows if p in partitions)
         return dict(all=stats(PARTITIONS), lost=stats(lost), retained=stats(retained),
                     partitions=[stats([p]) for p in PARTITIONS])
 
-    return dict(**summary, overlap=overlap, after=after, cut=cut, uncompleted=0,
+    return dict(**summary, completeInWindow=observed, overlap=overlap, after=after, cut=cut, uncompleted=0,
                 latencyUs=latencies([row for row in first if row[0] in cohort]), streamUs=latencies(first))
 
 
@@ -285,7 +299,7 @@ if __name__ == "__main__":
         if args.summary:
             if args.summary.resolve() == args.path.resolve():
                 raise ValueError("Use a separate summary path")
-            args.summary.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+            args.summary.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n")
         label = "healthy control" if args.control_only else f"{args.pairs} matched pair{'s' if args.pairs != 1 else ''}"
         print(f"PASS | Continuous traffic | {label} | 720 fresh IDs + 72 replays + 1 sentinel per run")
     except (OSError, ValueError, RecursionError) as failure:
