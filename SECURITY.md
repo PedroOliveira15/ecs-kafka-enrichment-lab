@@ -12,6 +12,8 @@ The local profile enables a read-only `GET /metrics` listener on the private wor
 
 The demo uses Docker on a trusted local machine. Users with access to the Docker engine can inspect container environment variables. The local fixture, plaintext internal traffic and dashboard credentials are unsuitable for shared deployment. For real deployment review access, TLS, retention, network policy and a managed metrics collector first. The saved evidence contains synthetic identifiers and times only.
 
+The [recovery fixture](src/test/resources/recovery.sql) uses database triggers and a short-lived local counter to simulate failures. Only the test process mounts `target/test-classes`, read-only. The verification script checks the worker JAR for the test classes and SQL fixtures before starting the stack. Run this test only on the disposable Compose stack. The committed trace contains stage names, offsets, flags and counts. The sample inbox retains synthetic JSON for conflict checks. Define retention and data access rules before adapting this design to real traffic.
+
 ## Segurança
 
 O perfil local usa uma rede Docker interna, sem portas publicadas. A senha do banco é temporária. HTTP e Kafka sem TLS ficam restritos à demonstração. Fora desse ambiente, a API exige HTTPS e respostas JSON com tamanho declarado de até 4 KiB. O cliente recusa redirecionamentos. O tópico de falha guarda apenas a referência para reprocessamento.
@@ -19,3 +21,5 @@ O perfil local usa uma rede Docker interna, sem portas publicadas. A senha do ba
 Um ambiente real exige revisão da conta, rede privada com saída restrita, certificados confiáveis, Kafka com SCRAM, segredos gerenciados, imagem fixa por digest e banco com migrações aplicadas. Mantenha credenciais, estado do Terraform, planos, dados reais e logs fora do Git. Para testar, execute apenas os planos simulados.
 
 O perfil local habilita somente `GET /metrics` na rede privada do serviço. O modo `Check` não publica portas. No modo `Explore`, apenas o Grafana recebe uma segunda rede e uma porta temporária em `127.0.0.1`. O script gera uma senha de administrador por execução. Evite compartilhar a tela com essa senha. Quem controla o Docker pode consultar as variáveis dos contêineres. Use apenas uma máquina local de confiança e dados sintéticos.
+
+O [teste de recuperação](docs/recovery.pt-BR.md) usa gatilhos SQL apenas no PostgreSQL descartável do Compose. Só o processo de teste monta `target/test-classes` para leitura. O script verifica se o JAR do worker exclui as classes de teste e os arquivos SQL da demonstração antes de iniciar os contêineres. A tabela de recebimentos guarda o JSON sintético para identificar conflitos. A evidência pública usa somente nomes de etapas, offsets, indicadores e contagens.

@@ -14,6 +14,8 @@ One scheduled call used to lease one row and wait 500 ms **after** the call comp
 
 **Delivery contract.** Publication is at least once. The attempt check prevents a stale database update. It cannot retract an event accepted by Kafka. A downstream consumer must apply the effect and persist its `eventId` atomically. The key is the event ID. There is no ordering guarantee across readings from the same device. A permanently rejected record needs investigation and can continue retrying in this lab.
 
+The [recovery experiment](recovery.md) shows how to distinguish a second publication at a new Kafka offset from reprocessing the same offset after a consumer restart. In both cases the downstream transaction protects the counter. The [six checkpoints](recovery.tsv) include the next offset stored by Kafka and the receipt count stored by PostgreSQL.
+
 ## Observe a run
 
 Run `pwsh -NoProfile -File ./scripts/verify.ps1 -Monitoring Explore` from the project root. Use the printed loopback URL and temporary local credentials. Type `b` in the terminal to generate another burst. Press Enter to finish. The check mode in CI uses the internal network only.

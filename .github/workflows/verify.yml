@@ -40,10 +40,10 @@ jobs:
       - name: Recalculate the recorded burst and idle results
         run: pwsh -NoProfile -NonInteractive -File ./scripts/compare.ps1
 
-      - name: Test the contracts, publisher and backoff policy
+      - name: Test the contracts, publisher, backoff policy and downstream inbox
         run: mvn -B -ntp -C "-DfailIfNoTests=true" clean verify
 
-      - name: Verify recovery, batch boundaries, leases and the Grafana dashboard
+      - name: Verify batch boundaries, leases, Grafana and recovery after a Kafka acknowledgment
         run: pwsh -NoProfile -NonInteractive -File ./scripts/verify.ps1 -SkipBuild -Monitoring Check
 
   terraform:

@@ -51,6 +51,43 @@ WHERE event_id IN ('backlog-01','backlog-34') ORDER BY event_id;
     Write-Host 'PASS | Backlog | 16 + 16 + 1 rows | expired lease reclaimed | active lease respected | 35 unique outputs'
 }
 
+function Test-WorkerPackage {
+    # Never ship the SQL triggers or the test consumer in the runnable image.
+    $jar = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath 'target/network-worker.jar').Path)
+    try {
+        $forbidden = @('inbox.sql', 'recovery.sql', 'recovery-logback.xml')
+        foreach ($entry in $jar.Entries) {
+            if ($entry.Name -in $forbidden -or $entry.Name -match '^(ReadingInbox|RecoveryProbe|RecoveryFixture).*\.class$') {
+                throw 'Test-only recovery code was packaged with the worker.'
+            }
+        }
+    } finally {
+        $jar.Dispose()
+    }
+}
+
+function Test-PostAckRecovery {
+    $classes = (Resolve-Path -LiteralPath 'target/test-classes').Path
+    # Run test-only Kotlin against the packaged worker's dependencies on the same private network.
+    $trace = @(docker @compose run --rm --no-deps -T --entrypoint java -e LAB_RECOVERY=1 `
+        --volume "${classes}:/probe:ro" worker `
+        '-Dlogback.configurationFile=/probe/recovery-logback.xml' '-Dloader.path=/probe' `
+        '-Dloader.main=dev.pedro.network.RecoveryProbe' -cp /app/network-worker.jar `
+        org.springframework.boot.loader.launch.PropertiesLauncher | ForEach-Object {
+            if ($_.StartsWith("RECOVERY`t", [StringComparison]::Ordinal)) {
+                Write-Host $_
+                $_.Substring(9)
+            } else { Write-Host $_ }
+        })
+    if ($trace.Count -ne 7) { throw 'Incomplete recovery trace.' }
+    $trace | Set-Content -LiteralPath 'target/recovery.tsv' -Encoding utf8NoBOM
+    $reference = Get-Content -LiteralPath 'docs/recovery.tsv' -Encoding utf8
+    if (-not [string]::Equals(($trace -join "`n"), ($reference -join "`n"), [StringComparison]::Ordinal)) {
+        throw 'Recovery trace mismatch. Compare target/recovery.tsv with docs/recovery.tsv.'
+    }
+    Write-Host 'PASS | Recovery | 2 Kafka offsets | 1 receipt | 1 counter increment | 0 pending'
+}
+
 function Show-Lab {
     $endpoint = docker @compose port grafana 3000
     if ($endpoint -notmatch '^127\.0\.0\.1:[0-9]+$') { throw 'Unexpected dashboard binding.' }
@@ -96,6 +133,7 @@ try {
         mvn -B -ntp -C "-DfailIfNoTests=true" clean verify
     }
     if (-not (Test-Path -LiteralPath 'target/network-worker.jar' -PathType Leaf)) { throw 'Package the service first.' }
+    Test-WorkerPackage
     $started = $true
     docker @compose up -d --wait --wait-timeout 150 kafka postgres directory
     if ($Monitoring -ne 'Off') { docker @compose up -d --no-deps prometheus grafana }
@@ -152,8 +190,8 @@ FROM network_reading r FULL JOIN event_outbox o ON o.event_id = r.event_id;
     if ($Monitoring -ne 'Off') {
         Get-Content -LiteralPath 'scripts/check_metrics.py' -Raw |
             docker @compose exec -T -e CHECK_DASHBOARD=1 -e LAB_GRAFANA_PASSWORD directory python -B -
-        if ($Monitoring -eq 'Explore') { Show-Lab }
     }
+    if ($Monitoring -eq 'Explore') { Show-Lab } else { Test-PostAckRecovery }
 } catch {
     if ($started) {
         docker @compose logs --no-color --tail 65 worker directory

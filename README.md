@@ -8,6 +8,8 @@ How can a telecom worker drain bursts quickly while keeping idle database traffi
 
 **Local result** · Median burst p95 fell from **28.941 s to 884 ms**. The adaptive worker made **60 idle claims per minute**, down from 120. Shortening the fixed delay to 50 ms produced 1,177. Each variant produced **180 unique outputs from 198 inputs**. A burst included 60 new IDs and six identical replays.
 
+**Recovery after a Kafka acknowledgment** · PostgreSQL rolled back the first publication marker. A retry placed the same reading at offsets **35 and 36**. The consumer incremented its counter **once**, even after reading the first offset again. [Inspect all six checkpoints](docs/recovery.md).
+
 [Measurements and raw data](docs/benchmark.md) · [Operating guide](docs/operations.md) · [Integration evidence](docs/verification.md) · [Security boundaries](SECURITY.md)
 
 The [publisher](src/main/kotlin/dev/pedro/network/OutboxPublisher.kt) leases up to **16 rows** per claim. It waits 5 ms after productive work and backs off to 1 s when idle. A fresh reading can therefore wait almost a second after a quiet period. A failed HTTP lookup and a conflicting replay have separate [recovery checks](docs/verification.md).
@@ -20,6 +22,7 @@ flowchart LR
     C -->|3| T["Transaction · update + outbox"]
     T --> P["Batch publisher · up to 16"]
     P --> O["network.enriched.v1"]
+    O -.-> I["Test consumer · receipt + counter"]
     P -.->|Micrometer| M["Prometheus"]
     M -.-> G["Grafana"]
     C -->|Retries exhausted| F["network.failed.v1"]
@@ -45,13 +48,15 @@ docker compose version
 pwsh -NoProfile -NonInteractive -File ./scripts/verify.ps1
 ```
 
-The [script](scripts/verify.ps1) builds the JAR, runs **32 JUnit tests** and starts Kafka, PostgreSQL, a [synthetic directory](fixtures/directory.py) and the packaged worker on a private Docker network. It checks topic offsets, HTTP calls, publication groups and lease expiry. The first case creates one output. A separate SQL fixture adds 34 records to exercise batching. It removes its own containers and volumes on exit.
+The [script](scripts/verify.ps1) builds the JAR, runs **35 JUnit tests** and starts Kafka, PostgreSQL, a [synthetic directory](fixtures/directory.py) and the packaged worker on a private Docker network. It checks topic offsets, HTTP calls, publication groups and lease expiry. The first case creates one output. A separate SQL fixture adds 34 records to exercise batching. The final check injects two database failures, reopens the consumer and compares `target/recovery.tsv` with the [recorded trace](docs/recovery.tsv). The script removes its own containers and volumes on exit.
 
 ```text
 PASS | API 503 then 200 | 3 Kafka inputs | 1 enriched event | 1 conflict pointer
 PASS | PostgreSQL | 1 reading, 1 published outbox row
 PASS | Metrics | 4 nonempty claims | 1 active lease | bounded labels and GET only
 PASS | Backlog | 16 + 16 + 1 rows | expired lease reclaimed | active lease respected | 35 unique outputs
+PASS | Inbox controls | 2 distinct IDs counted | conflicting ID rejected
+PASS | Recovery | 2 Kafka offsets | 1 receipt | 1 counter increment | 0 pending
 ```
 
 To run only the Java and Kotlin build and unit tests, use `mvn -B -ntp -C "-DfailIfNoTests=true" clean verify`. To verify that build with Docker, run `pwsh -NoProfile -File ./scripts/verify.ps1 -SkipBuild`.
@@ -62,7 +67,7 @@ To run only the Java and Kotlin build and unit tests, use `mvn -B -ntp -C "-Dfai
 pwsh -NoProfile -File ./scripts/verify.ps1 -Monitoring Explore
 ```
 
-Open the temporary Grafana URL shown in the terminal. Sign in as `lab` using the password printed for that run. Type `b` in the terminal to send another 60 readings. Press Enter at the prompt to remove the stack. Only Grafana binds a random port on `127.0.0.1`. To test the eight panels and fourteen queries without an interactive session, use `-Monitoring Check`. CI runs that mode.
+Open the temporary Grafana URL shown in the terminal. Sign in as `lab` using the password printed for that run. Type `b` in the terminal to send another 60 readings. Press Enter at the prompt to remove the stack. Only Grafana binds a random port on `127.0.0.1`. To test the eight panels and fourteen queries without an interactive session, use `-Monitoring Check`. CI runs that mode. The interactive `Explore` mode keeps the dashboard at its initial baseline and skips the final fault injections.
 
 ### Check the benchmark
 
@@ -97,4 +102,4 @@ Expect **6 passed, 0 failed**. The [Fargate service](infra/worker.tf) starts wit
 2. The worker inserts the reading if the ID is new. A completed replay skips the lookup. Reusing the ID with different data preserves the first value and sends a topic, partition and offset to the failure topic after retries.
 3. The HTTP lookup runs outside the database transaction. A conditional update and an [outbox insert](src/main/resources/schema.sql) commit together. The publisher claims a bounded batch. It records only acknowledged sends with an unexpired, matching lease attempt.
 
-**Delivery semantics.** A crash after Kafka accepts the event and before the database records the acknowledgment can cause redelivery. Consumers must deduplicate by `eventId`. The [transactional outbox](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html) keeps the database change and the intent to publish in the same transaction.
+**Delivery semantics.** A crash after Kafka accepts the event and before the database records the acknowledgment can cause redelivery. The [example consumer](src/test/kotlin/dev/pedro/network/ReadingInbox.kt) records the `eventId` and counter change in one transaction before committing the offset. This protects the local database effect. The [transactional outbox](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html) keeps the database change and the intent to publish in the same transaction.

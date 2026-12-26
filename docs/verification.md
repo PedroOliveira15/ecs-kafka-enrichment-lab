@@ -1,4 +1,4 @@
-# Local verification · 24 Dec 2026 UTC
+# Local verification · 26 Dec 2026 UTC
 
 The [verification script](../scripts/verify.ps1) starts a fresh Compose project with a real Kafka broker, one partition per topic, PostgreSQL and an HTTP fixture. Use `-Monitoring Check` to include the Prometheus and Grafana integration. These checks run in [CI](../.github/workflows/verify.yml). The separate [performance experiment](benchmark.md) records timings on a local machine.
 
@@ -9,8 +9,10 @@ The [verification script](../scripts/verify.ps1) starts a fresh Compose project 
 | [Polling policy](../src/test/kotlin/dev/pedro/network/OutboxPolicyTest.kt) | 7 passed |
 | [Batched Kafka sends](../src/test/kotlin/dev/pedro/network/BatchSenderTest.kt) | 4 passed |
 | [Publisher and metrics](../src/test/kotlin/dev/pedro/network/OutboxPublisherTest.kt) | 5 passed |
+| [Downstream receipt validation](../src/test/kotlin/dev/pedro/network/ReadingInboxTest.kt) | 3 passed |
 | [Terraform mock plans](../infra/tests/safety.tftest.hcl) | 6 passed |
 | Docker integration | HTTP recovery, duplicate and conflict handling, leases, batch size, metrics and dashboard queries passed |
+| [Post-acknowledgment recovery](recovery.md) | Kafka offsets 35 and 36, one receipt, one increment and zero pending entries |
 
 ```text
 PASS | API 503 then 200 | 3 Kafka inputs | 1 enriched event | 1 conflict pointer
@@ -18,6 +20,8 @@ PASS | PostgreSQL | 1 reading, 1 published outbox row
 PASS | Metrics | 4 nonempty claims | 1 active lease | bounded labels and GET only
 PASS | Backlog | 16 + 16 + 1 rows | expired lease reclaimed | active lease respected | 35 unique outputs
 PASS | Prometheus and Grafana | 8 provisioned panels | 14 queries returned finite values
+PASS | Inbox controls | 2 distinct IDs counted | conflicting ID rejected
+PASS | Recovery | 2 Kafka offsets | 1 receipt | 1 counter increment | 0 pending
 ```
 
 ## Input and observations
@@ -38,10 +42,11 @@ The [SQL fixture](../fixtures/backlog.sql) inserts 34 additional outbox rows in 
 2. The private metrics endpoint reported 34 confirmations across four nonempty claims, including the initial Kafka input. It also reported one pending row, one lookup failure, one replay and one quarantine. The check rejected a POST and a different path, and verified that sample IDs and payload values were absent.
 3. The script expired the held lease and checked the complete set of **35 distinct IDs** and the final Kafka offset. A single worker ran the scenario. The lease conflict was injected, without a second live process.
 4. In monitoring mode the [probe](../scripts/check_metrics.py) logged in through the private Grafana API, verified the provisioned dashboard, checked that Prometheus saw 35 confirmations and zero outstanding rows, and executed all 14 panel expressions.
+5. In the default and CI modes, the [recovery probe](../src/test/kotlin/dev/pedro/network/RecoveryProbe.kt) sends one more reading at input offset 3. It verifies the [six checkpoints](recovery.tsv) against the live Kafka group and SQL state. The two new publications raise the enriched log end to 37, with 36 confirmed outbox rows. Two independent control IDs go straight to the example consumer and leave Kafka offsets unchanged.
 
-In the interactive exercise, pressing `b` sent 60 additional readings through Kafka. The database moved from 35 to 95 confirmed events. Closing the prompt removed the temporary dashboard and the Compose project.
+In the separate interactive exercise, pressing `b` sent 60 additional readings through Kafka. The database moved from 35 to 95 confirmed events. Closing the prompt removed the temporary dashboard and the Compose project.
 
-The total of **32 JUnit tests and 6 Terraform tests** excludes these integration checks, the three CSV validations and the measured traffic. Unit tests simulate failed futures, a synchronous send failure, an exhausted budget, a stale marker and a failed confirmation transaction. The integration test does not force a crash at a specific instruction.
+The total of **35 JUnit tests and 6 Terraform tests** excludes these integration checks, the three CSV validations and the measured traffic. Unit tests simulate failed futures, a synchronous send failure, an exhausted budget, a stale marker and a failed confirmation transaction. The integration test does not force a crash at a specific instruction.
 
 The Terraform checks cover private networking, zero tasks, non-root execution, secret references, pinned image digests, HTTPS, PostgreSQL certificate verification and subnet count. No broker failover, crash during publication or real AWS permissions were tested.
 

@@ -1,0 +1,7 @@
+stage	offset	log_end	group_next	attempts	published	pending	receipts	effects
+confirmation_rollback	35	36	35	1	false	1	0	0
+republished	36	37	35	2	true	0	0	0
+effect_rollback	35	37	35	2	true	0	0	0
+effect_committed	35	37	35	2	true	0	1	1
+offset_replay	35	37	36	2	true	0	1	1
+publication_replay	36	37	37	2	true	0	1	1
