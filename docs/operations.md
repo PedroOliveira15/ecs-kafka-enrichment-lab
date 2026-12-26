@@ -37,6 +37,15 @@ The histogram measures time from insertion to the SQL marker. The dashboard esti
 
 The [Spring AI integration](telemetry.md) exports only three aligned scrapes per window. The input group lag is outside this contract. A pending outbox or an isolated 503 cannot justify a specific Kafka lag or directory timeout recommendation.
 
+## A reading is late during worker recovery
+
+Start with the [continuous experiment](continuous/README.md) and its [measurement decision](adr/0002-continuous-traffic.md). The independent observer runs only in this lab.
+
+1. Check the latest complete samples and their age. Missing or stale offsets leave lag unknown. Check the group membership history before interpreting an aggregate.
+2. Compare the partitions previously owned by each worker. If only the reassigned partitions are behind, inspect the timeline from process loss through stable ownership. Increasing the publisher batch size cannot process input a consumer has not yet read.
+3. If input offsets advance while effects are late, check enrichment failures, the age of pending outbox rows, the interrupted lease and the downstream receipt. Compare a fixed set of IDs while new records continue to arrive. A retry of an already visible output is a separate event from the first effect of a new reading.
+4. Verify that commits reach the fixed input positions, every expected ID has one effect and new traffic continues. Confirm that quarantined and pending counts return to their expected values. Preserve the receipts. Record unresolved gaps before changing a timeout.
+
 ## Change and rollback
 
 `OUTBOX_BATCH_SIZE` accepts 1–64 (default 16). `OUTBOX_IDLE_LIMIT_MS` accepts 100–5,000 (default 1,000). Start with one publisher. Observe pending age, delivery errors and idle polls alongside the consumer's effects. Inspect an independent Kafka group lag measurement when diagnosing input delay.

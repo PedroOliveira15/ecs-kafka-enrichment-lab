@@ -18,7 +18,7 @@ jobs:
   verify:
     name: Java 21, Kotlin, Kafka and PostgreSQL
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 28
 
     steps:
       - name: Check out source
@@ -40,6 +40,15 @@ jobs:
       - name: Test Prometheus parsing and per-ID failover evidence
         run: python3 -B -m unittest discover -s scripts -p 'test_*.py' -v
 
+      - name: Exercise host safeguards with simulated Docker calls
+        run: pwsh -NoProfile -NonInteractive -File ./scripts/test-failover-safety.ps1
+
+      - name: Recheck the continuous workload, matched IDs and chart
+        run: |
+          python3 -B scripts/check_continuous.py docs/continuous/results.json --summary "$RUNNER_TEMP/continuous-summary.json"
+          cmp docs/continuous/summary.json "$RUNNER_TEMP/continuous-summary.json"
+          python3 -B scripts/plot_continuous.py docs/continuous/results.json --check docs/continuous/traffic.svg
+
       - name: Recheck the three recorded control and crash pairs
         run: python3 -B scripts/check_failover.py docs/failover/results.json
 
@@ -55,6 +64,10 @@ jobs:
       - name: Run a live control and kill one of two workers after the Kafka ACK
         timeout-minutes: 9
         run: pwsh -NoProfile -NonInteractive -File ./scripts/failover.ps1 -SkipBuild -Pairs 1
+
+      - name: Keep sending through a worker exit and compare first committed effects
+        timeout-minutes: 12
+        run: pwsh -NoProfile -NonInteractive -File ./scripts/continuous.ps1 -SkipBuild -Pairs 1
 
   terraform:
     name: Terraform validation and mock plans
