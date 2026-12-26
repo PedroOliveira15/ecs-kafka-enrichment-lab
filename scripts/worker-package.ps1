@@ -1,0 +1,15 @@
+function Test-WorkerPackage {
+    # Never ship the SQL triggers or the test consumer in the runnable image.
+    $jar = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath 'target/network-worker.jar').Path)
+    try {
+        $forbidden = @('inbox.sql', 'recovery.sql', 'recovery-logback.xml', 'failover.sql')
+        foreach ($entry in $jar.Entries) {
+            if ($entry.Name -in $forbidden -or $entry.FullName -like '*/dev/pedro/failover/*' -or
+                $entry.Name -match '^(ReadingInbox|RecoveryProbe|RecoveryFixture|Failover).*\.class$') {
+                throw 'Test-only recovery code was packaged with the worker.'
+            }
+        }
+    } finally {
+        $jar.Dispose()
+    }
+}
