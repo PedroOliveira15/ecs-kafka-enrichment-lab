@@ -2,6 +2,7 @@ CREATE TABLE IF NOT EXISTS network_reading (
     event_id VARCHAR(64) PRIMARY KEY,
     device_id VARCHAR(64) NOT NULL,
     latency_ms INTEGER NOT NULL CHECK (latency_ms BETWEEN 0 AND 60000),
+    observed_at TIMESTAMPTZ,
     region VARCHAR(2),
     team VARCHAR(40),
     CHECK ((region IS NULL) = (team IS NULL))
