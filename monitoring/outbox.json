@@ -380,7 +380,7 @@
       "id": 8,
       "type": "timeseries",
       "title": "Retries and rejected records",
-      "description": "Cumulative counters since startup. A Kafka acknowledgment with an expired or superseded attempt counts as a lost lease.",
+      "description": "Counters since startup. A replay can also count as a timestamp conflict. An acknowledgment after lease expiry or supersession counts as a lost lease.",
       "gridPos": {
         "x": 12,
         "y": 12,
@@ -420,7 +420,7 @@
         {
           "refId": "B",
           "expr": "sum(lab_readings_replayed_total)",
-          "legendFormat": "Identical replays",
+          "legendFormat": "Completed replays",
           "instant": false,
           "range": true
         },
@@ -442,6 +442,13 @@
           "refId": "E",
           "expr": "sum(lab_outbox_stale_total)",
           "legendFormat": "Lost leases",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "F",
+          "expr": "sum(lab_readings_observation_conflicts_total)",
+          "legendFormat": "Observation time conflicts",
           "instant": false,
           "range": true
         }

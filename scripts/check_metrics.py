@@ -38,6 +38,7 @@ def scrape():
         "lab_outbox_pending": 1,
         "lab_outbox_snapshot_up": 1,
         "lab_readings_replayed_total": 1,
+        "lab_readings_observation_conflicts_total": 0,
         "lab_readings_quarantined_total": 1,
         "lab_directory_failures_total": 1,
         "lab_directory_timeouts_total": 0,
@@ -83,6 +84,7 @@ def check_dashboard(password):
         assert query("max(lab_outbox_pending)") == [0]
         assert query("min(lab_outbox_snapshot_up)") == [1]
         expressions = [target["expr"] for panel in dashboard["panels"] for target in panel["targets"]]
+        assert "sum(lab_readings_observation_conflicts_total)" in expressions
         for expression in expressions:
             values = query(expression)
             assert values and all(map(math.isfinite, values)), expression

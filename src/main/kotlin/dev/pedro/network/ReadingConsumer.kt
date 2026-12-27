@@ -6,6 +6,9 @@ import org.springframework.kafka.annotation.KafkaListener
 import org.springframework.stereotype.Component
 import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.json.JsonMapper
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 
 @Component
 class ReadingConsumer(
@@ -20,20 +23,27 @@ class ReadingConsumer(
     fun accept(record: ConsumerRecord<String, ByteArray>) {
         val reading = Reading.parse(record.value())
         val id = reading.eventId()
-        db.update(
-            """INSERT INTO network_reading(event_id, device_id, latency_ms)
-               VALUES (?, ?, ?) ON CONFLICT (event_id) DO NOTHING""",
-            id, reading.deviceId(), reading.latencyMs()
+        val inserted = db.update(
+            """INSERT INTO network_reading(event_id, device_id, latency_ms, observed_at)
+               VALUES (?, ?, ?, ?) ON CONFLICT (event_id) DO NOTHING""",
+            id, reading.deviceId(), reading.latencyMs(), reading.observedAt()?.atOffset(ZoneOffset.UTC)
         )
-        val stored = db.queryForMap(
-            "SELECT device_id, latency_ms, region FROM network_reading WHERE event_id = ?", id
-        )
-        require(stored["device_id"] == reading.deviceId() && stored["latency_ms"] == reading.latencyMs()) {
-            "Event ID reused with different data"
-        }
-        if (stored["region"] != null) {
-            metrics.replayed.increment()
-            return
+        if (inserted == 0) {
+            val stored = checkNotNull(db.queryForObject(
+                "SELECT device_id, latency_ms, observed_at, region FROM network_reading WHERE event_id = ?",
+                { row, _ ->
+                    StoredReading(
+                        row.getString("device_id"), row.getInt("latency_ms"),
+                        row.getObject("observed_at", OffsetDateTime::class.java)?.toInstant(),
+                        row.getString("region") != null
+                    )
+                }, id
+            ))
+            stored.verifyReplay(reading, metrics)
+            if (stored.enriched) {
+                metrics.replayed.increment()
+                return
+            }
         }
 
         // The lookup is read-only and can be retried without holding a database connection.
@@ -59,6 +69,23 @@ class ReadingConsumer(
                     id, payload
                 )
             }
+        }
+    }
+}
+
+internal class StoredReading(
+    private val deviceId: String,
+    private val latencyMs: Int,
+    private val observedAt: Instant?,
+    val enriched: Boolean
+) {
+    fun verifyReplay(reading: Reading, metrics: WorkerMetrics) {
+        require(deviceId == reading.deviceId() && latencyMs == reading.latencyMs()) {
+            "Event ID reused with different data"
+        }
+        // An older producer can omit the timestamp. Never overwrite the first value, including NULL.
+        if (reading.observedAt() != null && reading.observedAt() != observedAt) {
+            metrics.observationConflicts.increment()
         }
     }
 }
