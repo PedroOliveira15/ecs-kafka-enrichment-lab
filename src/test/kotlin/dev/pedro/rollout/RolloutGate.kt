@@ -1,5 +1,7 @@
 package dev.pedro.rollout
 
+import dev.pedro.network.RolloutPlan
+
 /** A release decision uses acknowledgements and durable effects, never the name of the trial. */
 internal object RolloutGate {
     const val budgetUs = 5_000_000L
@@ -7,6 +9,12 @@ internal object RolloutGate {
     private const val intervalUs = 100_000L
 
     data class Observation(val samples: List<LongArray>, val triggerUs: Long?)
+
+    /** Ignore the tick already in flight when the probe opens its observation window. */
+    fun firstEligible(watchUs: Long): Int {
+        require(watchUs in 0 until (RolloutPlan.ticks - 1) * RolloutPlan.stepUs)
+        return ((watchUs / RolloutPlan.stepUs).toInt() + 1) * 4 + 1
+    }
 
     fun compatible(versions: Map<String, String>, owners: Map<String, List<Int>>) {
         check(versions == mapOf("worker-a" to "B", "worker-b" to "B"))

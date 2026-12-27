@@ -8,6 +8,10 @@ from pathlib import Path
 from check_rollout import BASELINE, MODES, read_evidence, verify
 
 
+def pending_age(rows, at):
+    return max((at - r[4] for r in rows if r[4] <= at < r[5]), default=0)
+
+
 def trial(mode):
     fault, swap = mode == "canary", mode != "control"
     start = 20_020_002
@@ -22,13 +26,12 @@ def trial(mode):
                 effect = 27_010_000 + p
             shape = int(1_750_000 < send < cut and tick % 2 == 0)
             rows.append([len(rows)+1, p, tick+3, send, send+10_000, effect, shape])
-    samples = [[at, max((at-r[4] for r in rows if r[4] <= at < r[5]), default=0)]
-               for at in range(start, stop+1, 100_000)]
+    samples = [[at, pending_age(rows, at)] for at in range(start, stop+1, 100_000)]
     owners = {"worker-a": [0, 1], "worker-b": [2, 3]}
     warmup = {name: dict(phase=name, inputEnd=[i]*4, receipts=i*4, dlq=0)
               for i, name in enumerate(("legacy", "mixed", "compatible"), 1)}
     timeline = dict(enable=1_750_000, replace=6_000_000 if swap else None, ready=10_000_000 if swap else 6_010_000,
-                    watch=start, trigger=stop if fault else None, disable=cut, rollback=cut+5_000 if swap else None,
+                    watch=start-1, trigger=stop if fault else None, disable=cut, rollback=cut+5_000 if swap else None,
                     removed=cut+200_000 if swap else None, takeover=cut+300_000 if swap else None,
                     restored=cut+4_000_000 if swap else cut+500, drained=27_010_003 if fault else cut)
     checkpoint = dict(blocked=163, retained=171, partition=2, offset=45, committed=43,
@@ -65,12 +68,43 @@ class RolloutTest(unittest.TestCase):
     def test_exact_ack_limit_triggers_even_with_sub_budget_p95(self):
         report = verify(self.doc)
         canary = report["runs"][2]
-        self.assertEqual(canary["watchToTriggerUs"], 5_000_000)
+        self.assertEqual(canary["watchToTriggerUs"], 5_000_001)
         self.assertEqual(canary["peakPendingUs"], 5_000_000)
         self.assertLess(max(canary["p95Us"]), 5_000_000)
         self.assertEqual(canary["overBudget"], 8)  # Two effects exactly at 5 s do not exceed it.
         self.assertEqual(canary["drainUs"], 1_940_001)
         self.assertEqual(canary["retained"], 171)
+
+    def test_first_sample_cannot_blame_an_existing_five_second_backlog_on_the_canary(self):
+        times = self.canary["timelineUs"]
+        times["watch"] = times["trigger"]
+        self.canary["samples"] = self.canary["samples"][-1:]
+        with self.assertRaisesRegex(ValueError, "post-watch ACK"):
+            verify(self.doc)
+
+    def test_only_a_preexisting_sibling_ack_explains_the_trigger(self):
+        rows = self.canary["traffic"]["rows"]
+        rows[163][4] = 20_019_999  # P3 already pending. The blocked P2 ACK is fresh.
+        for sample in self.canary["samples"]:
+            sample[1] = pending_age(rows, sample[0])
+        with self.assertRaisesRegex(ValueError, "post-watch ACK"):
+            verify(self.doc)
+
+    def test_a_fresh_ack_on_the_other_worker_cannot_explain_the_breach(self):
+        self.canary["timelineUs"]["watch"] = 20_000_003
+        traffic = self.canary["traffic"]
+        traffic["rows"][160][5] = 25_050_000  # P0 on worker A
+        traffic["overBudget"] += 1
+        for sample in self.canary["samples"]:
+            sample[1] = pending_age(traffic["rows"], sample[0])
+        with self.assertRaisesRegex(ValueError, "post-watch ACK"):
+            verify(self.doc)
+
+    def test_fresh_sibling_can_reach_budget_just_before_the_blocked_ack(self):
+        rows = self.canary["traffic"]["rows"]
+        rows[162][4] += 69
+        rows[163][4] = 20_020_002
+        self.assertEqual(verify(self.doc)["runs"][2]["peakPendingUs"], 5_000_000)
 
     def test_partial_must_be_a_nonempty_ordered_prefix(self):
         for size in range(4):

@@ -48,12 +48,19 @@ internal class RolloutTraffic(source: DataSource) : AutoCloseable {
     fun us() = clock.us()
     fun enable() = feed.enable()
     fun disable() = feed.disable()
-    fun oldestPendingUs(): Long {
+    fun requireHealthyWindow(budgetUs: Long) {
         healthy()
-        return feed.pendingUs()
+        feed.sample().requireHealthy(budgetUs, store::backlog)
     }
 
-    fun checkpoint(blockedKey: String, budgetUs: Long) = feed.checkpoint(blockedKey, budgetUs, broker, store)
+    fun oldestPendingUs(): Long {
+        healthy()
+        return feed.sample().ageUs
+    }
+
+    fun checkpoint(
+        blockedKey: String, budgetUs: Long, watchUs: Long, triggerUs: Long, candidatePartitions: List<Int>
+    ) = feed.checkpoint(blockedKey, budgetUs, watchUs, triggerUs, candidatePartitions, broker, store)
 
     /** Use the actual last commit time, even if the survivor caught up before the replacement was ready. */
     fun drain(): Long {

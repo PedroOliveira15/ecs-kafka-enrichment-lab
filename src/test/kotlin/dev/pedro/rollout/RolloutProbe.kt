@@ -97,8 +97,11 @@ object RolloutProbe {
 
         stage = "watch"
         traffic.waitUntil(maxOf(20_000_000L, ready + 1_000_000L))
-        if (trial == Trial.CANARY) fleet.arm()
+        stage = "precheck"
+        traffic.requireHealthyWindow(RolloutGate.budgetUs)
         val watch = traffic.us()
+        stage = "observe"
+        if (trial == Trial.CANARY) fleet.arm(watch)
         mark("watch", watch)
         val decision = RolloutGate.observe(watch, traffic::us, traffic::oldestPendingUs, traffic::waitUntil)
         val disable = traffic.disable()
@@ -111,7 +114,9 @@ object RolloutProbe {
         check((blocked != null) == triggered)
         val checkpoint = blocked?.let {
             check(it.matches(Regex("roll-[0-9]{4}")))
-            traffic.checkpoint(it, RolloutGate.budgetUs).also { proof ->
+            traffic.checkpoint(
+                it, RolloutGate.budgetUs, watch, checkNotNull(decision.triggerUs), candidateOwners.getValue(second)
+            ).also { proof ->
                 val partition = proof["partition"]
                 check(partition is Int && partition in candidateOwners.getValue(second))
                 check(proof["sqlAbsent"] == true)
