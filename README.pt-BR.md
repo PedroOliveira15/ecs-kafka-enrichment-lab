@@ -4,7 +4,9 @@
 
 [![ECS Kafka CI](https://github.com/PedroOliveira15/ecs-kafka-enrichment-lab/actions/workflows/verify.yml/badge.svg?branch=main&event=push)](https://github.com/PedroOliveira15/ecs-kafka-enrichment-lab/actions/workflows/verify.yml)
 
-Como processar uma rajada de leituras rapidamente e reduzir as consultas ao banco quando a fila está vazia? Este serviço em **Kotlin e Spring Boot** recebe eventos Kafka, consulta um inventário por HTTP e grava o resultado no PostgreSQL. O publicador lê a tabela de saída (outbox) e envia os dados enriquecidos ao Kafka. Java 21 define o contrato. O Terraform descreve o destino no ECS Fargate.
+Este serviço em **Kotlin e Spring Boot** recebe leituras de telecom pelo Kafka, consulta um inventário por HTTP e grava o resultado no PostgreSQL. O publicador lê a tabela de saída (outbox) e envia os dados enriquecidos ao Kafka. Java 21 define o contrato. O Terraform descreve o destino no ECS Fargate.
+
+**Como reverter uma versão depois de alterar o evento Kafka?** O JAR antigo rejeita o horário opcional da leitura. No primeiro ensaio local, 37 de 480 leituras demoraram mais de cinco segundos com a falha induzida. A reversão para o leitor compatível preservou **um efeito para cada um dos 480 IDs**. Nenhuma leitura ultrapassou o limite nos dois controles. [Veja a linha do tempo](docs/rollout/README.pt-BR.md) · [Execute o ensaio](#teste-a-reversão-sob-carga) · [Leia a decisão em inglês](docs/adr/0004-compatible-rollout.md).
 
 **Quais partições pararam de avançar?** Em quatro quedas locais, o Prometheus identificou apenas as duas partições afetadas em **10,367 a 15,043 s**. Os quatro controles saudáveis e as duas pausas de três segundos passaram sem alerta de partição parada. O Spring AI sugeriu verificar o acúmulo na fila em cada incidente. As dez execuções terminaram com atraso zero e 721 efeitos únicos. [Consulte as evidências](docs/partitions/README.pt-BR.md) · [Reproduza o ensaio](#detecte-uma-partição-parada) · [Leia a decisão técnica](docs/adr/0003-partition-progress.md).
 
@@ -61,7 +63,7 @@ docker compose version
 pwsh -NoProfile -NonInteractive -File ./scripts/verify.ps1
 ```
 
-O [script](scripts/verify.ps1) empacota o JAR, executa **63 testes JUnit** e inicia Kafka, PostgreSQL, um [serviço de inventário simulado](fixtures/directory.py) e a aplicação em uma rede Docker privada. Ele verifica os tópicos, as consultas HTTP e a validade das reservas. O primeiro caso gera uma saída. Uma segunda carga de 34 registros adicionados por SQL testa a publicação em lotes. Por fim, o teste de recuperação força duas falhas no banco, reabre o consumidor e compara o arquivo `target/recovery.tsv` com [a evidência publicada](docs/recovery.tsv). O script remove os contêineres e volumes que criou.
+O [script](scripts/verify.ps1) empacota o JAR, executa **81 testes JUnit** e inicia Kafka, PostgreSQL, um [serviço de inventário simulado](fixtures/directory.py) e a aplicação em uma rede Docker privada. Ele verifica os tópicos, as consultas HTTP e a validade das reservas. O primeiro caso gera uma saída. Uma segunda carga de 34 registros adicionados por SQL testa a publicação em lotes. Por fim, o teste de recuperação força duas falhas no banco, reabre o consumidor e compara o arquivo `target/recovery.tsv` com [a evidência publicada](docs/recovery.tsv). O script remove os contêineres e volumes que criou.
 
 ```text
 PASS | API 503 then 200 | 3 Kafka inputs | 1 enriched event | 1 conflict pointer
@@ -73,6 +75,17 @@ PASS | Recovery | 2 Kafka offsets | 1 receipt | 1 counter increment | 0 pending
 ```
 
 Para compilar o código Java e Kotlin e rodar apenas os testes unitários, execute `mvn -B -ntp -C "-DfailIfNoTests=true" clean verify`. Para testar esse pacote com Docker, use `pwsh -NoProfile -File ./scripts/verify.ps1 -SkipBuild`.
+
+### Teste a reversão sob carga
+
+Com **Python 3.10+** e o ZIP ou o clone, confira a evidência na raiz do projeto com o primeiro comando. Use `python` no Windows se não houver `python3`. Para executar o segundo comando, use um **clone completo do Git**. O script compila a versão anterior a partir do histórico.
+
+```sh
+python3 -B scripts/check_rollout.py docs/rollout/results.json
+pwsh -NoProfile -NonInteractive -File ./scripts/rollout.ps1
+```
+
+Espere `A | original accepted | extended rejected` e, em seguida, a aceitação dos dois formatos por B. Cada rodada deve mostrar `480 effects`. Só a réplica com atraso induzido deve acionar a reversão. O script verifica a migração, a mensagem retida, os horários, os reenvios e as referências de falha antes de gravar `target/rollout.json`. [Veja o passo a passo e os resultados](docs/rollout/README.pt-BR.md).
 
 ### Teste a queda de uma réplica
 
@@ -139,7 +152,7 @@ Se já tiver o segundo projeto, pule o comando de clone. Espere `Observation | r
 pwsh -NoProfile -File ./scripts/verify.ps1 -Monitoring Explore
 ```
 
-Abra a URL temporária do Grafana exibida no terminal. Entre como `lab` com a senha gerada para a execução. Digite `b` no terminal para produzir mais 60 leituras. Pressione Enter sem digitar nada para encerrar e remover o ambiente. Só o Grafana abre uma porta aleatória em `127.0.0.1`. Para verificar os oito painéis e as 14 consultas sem interação, use `-Monitoring Check`, como no CI. O modo interativo `Explore` preserva o estado inicial do painel e pula as falhas da etapa final.
+Abra a URL temporária do Grafana exibida no terminal. Entre como `lab` com a senha gerada para a execução. Digite `b` no terminal para produzir mais 60 leituras. Pressione Enter sem digitar nada para encerrar e remover o ambiente. Só o Grafana abre uma porta aleatória em `127.0.0.1`. Para verificar os oito painéis e as 15 consultas sem interação, use `-Monitoring Check`, como no CI. O modo interativo `Explore` preserva o estado inicial do painel e pula as falhas da etapa final.
 
 ### Confira os resultados de desempenho
 
@@ -171,7 +184,8 @@ O resultado esperado é **6 passed, 0 failed**. O [serviço Fargate](infra/worke
 ```
 
 1. O [contrato em Java](src/main/java/dev/pedro/network/Reading.java) valida os dados, normaliza o equipamento para `ONT-07` e mantém a chave `evt-07`. A regra fictícia classifica latências a partir de 250 ms como `DEGRADED`.
-2. O serviço insere a leitura se o identificador for novo. Uma repetição já concluída dispensa nova consulta à API. Se o mesmo identificador chegar com outro valor, o serviço preserva a primeira leitura e envia tópico, partição e posição ao tópico de falhas após as retentativas.
+2. O serviço insere a leitura se o identificador for novo. Uma repetição já concluída dispensa nova consulta à API. Se o mesmo identificador chegar com outro equipamento ou outra latência, o serviço preserva a primeira leitura e envia tópico, partição e posição ao tópico de falhas após as retentativas.
+   O campo opcional `observedAt` registra a hora da medição em UTC. O reenvio preserva o primeiro valor, inclusive quando a hora é desconhecida. Uma hora informada diferente incrementa um contador de conflitos. O evento de saída mantém os seis campos originais.
 3. A consulta HTTP ocorre fora da transação. O serviço atualiza a leitura e grava a [mensagem de saída](src/main/resources/schema.sql) na mesma transação. O publicador reserva um lote e registra apenas os envios que o Kafka confirmou enquanto a reserva daquela tentativa continua válida.
 
 **Garantia de entrega.** Se o processo cair depois que o Kafka receber a mensagem e antes que o banco registre a confirmação, a entrega pode se repetir. O [consumidor de exemplo](src/test/kotlin/dev/pedro/network/ReadingInbox.kt) grava o `eventId` e o incremento na mesma transação antes de confirmar o offset. A proteção vale para este efeito no PostgreSQL. O [padrão transactional outbox](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html) grava a alteração e a intenção de publicar na mesma transação.

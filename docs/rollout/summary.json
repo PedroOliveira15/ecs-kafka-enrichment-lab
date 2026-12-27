@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "baseline": "84a377a8135ea6ec07c3b56ee39000baf279f660",
+  "budgetUs": 5000000,
+  "runs": [
+    {
+      "readings": 480,
+      "extended": 100,
+      "outputs": 480,
+      "effects": 480,
+      "missing": 0,
+      "validQuarantined": 0,
+      "conflicts": 2,
+      "rejectedControls": 3,
+      "p95Us": [
+        398848,
+        400643,
+        399491,
+        401522
+      ],
+      "overBudget": 0,
+      "drainCohort": 212,
+      "drainUs": 150927,
+      "mode": "control",
+      "peakPendingUs": 135719,
+      "triggered": false
+    },
+    {
+      "readings": 480,
+      "extended": 100,
+      "outputs": 480,
+      "effects": 480,
+      "missing": 0,
+      "validQuarantined": 0,
+      "conflicts": 2,
+      "rejectedControls": 3,
+      "p95Us": [
+        406275,
+        408474,
+        417609,
+        419187
+      ],
+      "overBudget": 0,
+      "drainCohort": 212,
+      "drainUs": 366338,
+      "mode": "restart",
+      "peakPendingUs": 328302,
+      "triggered": false,
+      "removeUs": 541738,
+      "restoreUs": 9375753
+    },
+    {
+      "readings": 480,
+      "extended": 96,
+      "outputs": 480,
+      "effects": 480,
+      "missing": 0,
+      "validQuarantined": 0,
+      "conflicts": 2,
+      "rejectedControls": 3,
+      "p95Us": [
+        402068,
+        402791,
+        10944286,
+        11019299
+      ],
+      "overBudget": 37,
+      "drainCohort": 204,
+      "drainUs": 8980513,
+      "mode": "canary",
+      "peakPendingUs": 5037682,
+      "triggered": true,
+      "removeUs": 16637,
+      "restoreUs": 16469647,
+      "blocked": 163,
+      "retained": 171,
+      "partition": 2,
+      "retainedWaitUs": 12909893,
+      "watchToTriggerUs": 5039755,
+      "triggerToRemovalUs": 29791,
+      "triggerToRestoreUs": 16482801
+    }
+  ]
+}

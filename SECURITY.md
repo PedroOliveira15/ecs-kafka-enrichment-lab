@@ -28,6 +28,12 @@ The [observer](src/test/kotlin/dev/pedro/network/PartitionObserver.kt) reads fou
 
 The harness passes a strictly bounded numeric window to a separate trusted JAR on stdin. Its environment is limited to runtime paths, locale and the optional local model port. The model receives one fixed symptom. A label, record or exception body never becomes a prompt. The fixture alone controls the fault. No recommendation can operate on the cluster. Use [the read-only checks](docs/operations.md#act-on-a-partition-warning) when a warning fires.
 
+## Contract upgrade and rollback
+
+[The exercise](scripts/rollout.ps1) compiles its reference reader from one fixed Git commit. Use a trusted full clone and a local Docker engine. The controller runs in a non-root, read-only container. It starts and stops only its own child JVMs. The original JAR and the separate test JAR mount read-only. The temporary signal files live in the container's private tmpfs. The test-only delay and the controller are excluded from the [release package](scripts/worker-package.ps1). No Docker socket, host PID namespace, cloud account or public port is needed.
+
+Keep the original topic restricted. A timestamp is untrusted input and cannot authorize a change or determine delivery order. The conflict metric has no event labels. Public traces allow only numeric timings, offsets, synthetic references and verification fields. Check the [evidence](scripts/check_rollout.py) before sharing. Never publish intermediate logs, credentials or captured traffic from real devices.
+
 ## Segurança
 
 O perfil local usa uma rede Docker interna, sem portas publicadas. A senha do banco é temporária. HTTP e Kafka sem TLS ficam restritos à demonstração. Fora desse ambiente, a API exige HTTPS e respostas JSON com tamanho declarado de até 4 KiB. O cliente recusa redirecionamentos. O tópico de falha guarda apenas a referência para reprocessamento.
@@ -46,3 +52,5 @@ O [ensaio com tráfego contínuo](scripts/continuous.ps1) usa a mesma barreira. 
 
 
 No [ensaio por partição](docs/partitions/README.pt-BR.md), o observador consulta quatro posições no Kafka e, quando disponível, a atribuição das partições. Fica em uma rede local de teste sem porta publicada, senha de banco ou acesso ao Docker. A JVM de triagem recebe uma janela numérica limitada e um ambiente restrito. O modelo recebe só uma frase fixa. Nenhuma sugestão tem permissão para atuar no cluster.
+
+O [ensaio de reversão](docs/rollout/README.pt-BR.md) exige um clone completo e confiável. O controlador roda em uma rede privada, sem porta publicada nem acesso ao socket do Docker. Ele encerra apenas os processos que criou no contêiner. O atraso artificial fica fora do JAR publicado. Use apenas dados sintéticos e preserve as posições de leitura e os recibos durante a reversão.

@@ -4,7 +4,9 @@
 
 [![ECS Kafka CI](https://github.com/PedroOliveira15/ecs-kafka-enrichment-lab/actions/workflows/verify.yml/badge.svg?branch=main&event=push)](https://github.com/PedroOliveira15/ecs-kafka-enrichment-lab/actions/workflows/verify.yml)
 
-How can a telecom worker drain bursts quickly while keeping idle database traffic low? This **Kotlin and Spring Boot** service enriches Kafka readings over HTTP, stores them in PostgreSQL and publishes the result from a transactional outbox. Java 21 defines the contract. Terraform models ECS Fargate.
+This **Kotlin and Spring Boot** service enriches telecom readings from Kafka over HTTP, stores them in PostgreSQL and publishes the result from a transactional outbox. Java 21 defines the contract. Terraform models ECS Fargate.
+
+**Can we roll back a reader after changing a Kafka event?** The old JAR rejects the optional timestamp. In the first local trial, 37 of 480 readings exceeded five seconds when a test candidate stalled. Replacing it with a compatible reader preserved **one effect for each of the 480 IDs**. The two controls had no readings over budget. [Inspect the timeline](docs/rollout/README.md) · [Run the rollout](#roll-back-a-reader-under-load) · [Read the decision](docs/adr/0004-compatible-rollout.md).
 
 **Which partitions stopped making progress?** Across four local worker exits, Prometheus flagged just the two affected partitions in **10.367–15.043 s**. Four healthy controls and two three-second pauses produced no stall warnings. Spring AI suggested a backlog checklist in each incident. All ten runs finished with zero lag and 721 unique effects. [Inspect the evidence](docs/partitions/README.md) · [Reproduce it](#detect-a-stalled-input-partition) · [Review the architecture](docs/adr/0003-partition-progress.md).
 
@@ -61,7 +63,7 @@ docker compose version
 pwsh -NoProfile -NonInteractive -File ./scripts/verify.ps1
 ```
 
-The [script](scripts/verify.ps1) builds the JAR, runs **63 JUnit tests** and starts Kafka, PostgreSQL, a [synthetic directory](fixtures/directory.py) and the packaged worker on a private Docker network. It checks topic offsets, HTTP calls, publication groups and lease expiry. The first case creates one output. A separate SQL fixture adds 34 records to exercise batching. The final check injects two database failures, reopens the consumer and compares `target/recovery.tsv` with the [recorded trace](docs/recovery.tsv). The script removes its own containers and volumes on exit.
+The [script](scripts/verify.ps1) builds the JAR, runs **81 JUnit tests** and starts Kafka, PostgreSQL, a [synthetic directory](fixtures/directory.py) and the packaged worker on a private Docker network. It checks topic offsets, HTTP calls, publication groups and lease expiry. The first case creates one output. A separate SQL fixture adds 34 records to exercise batching. The final check injects two database failures, reopens the consumer and compares `target/recovery.tsv` with the [recorded trace](docs/recovery.tsv). The script removes its own containers and volumes on exit.
 
 ```text
 PASS | API 503 then 200 | 3 Kafka inputs | 1 enriched event | 1 conflict pointer
@@ -73,6 +75,17 @@ PASS | Recovery | 2 Kafka offsets | 1 receipt | 1 counter increment | 0 pending
 ```
 
 To run only the Java and Kotlin build and unit tests, use `mvn -B -ntp -C "-DfailIfNoTests=true" clean verify`. To verify that build with Docker, run `pwsh -NoProfile -File ./scripts/verify.ps1 -SkipBuild`.
+
+### Roll back a reader under load
+
+With **Python 3.10+** and a ZIP or clone, check the recorded trials from the project root. Use `python` on Windows if `python3` is unavailable. For a fresh run, use a **full Git clone** so the script can build the exact pre-change reader. Run the two commands below separately.
+
+```sh
+python3 -B scripts/check_rollout.py docs/rollout/results.json
+pwsh -NoProfile -NonInteractive -File ./scripts/rollout.ps1
+```
+
+Expect `A | original accepted | extended rejected`, then B accepting both forms. Each of the three fresh runs must report `480 effects`. Only the delayed candidate should trigger rollback. The script verifies the migration, retained record, timestamps, replay policy and quarantine pointers before writing `target/rollout.json`. [Reproduce the study](docs/rollout/README.md#reproduce-the-study) or [review the rollback procedure](docs/operations.md#roll-back-a-reader-under-load).
 
 ### Test a worker crash
 
@@ -139,7 +152,7 @@ Skip the clone if you already have the second project. Expect `Observation | rul
 pwsh -NoProfile -File ./scripts/verify.ps1 -Monitoring Explore
 ```
 
-Open the temporary Grafana URL shown in the terminal. Sign in as `lab` using the password printed for that run. Type `b` in the terminal to send another 60 readings. Press Enter at the prompt to remove the stack. Only Grafana binds a random port on `127.0.0.1`. To test the eight panels and fourteen queries without an interactive session, use `-Monitoring Check`. CI runs that mode. The interactive `Explore` mode keeps the dashboard at its initial baseline and skips the final fault injections.
+Open the temporary Grafana URL shown in the terminal. Sign in as `lab` using the password printed for that run. Type `b` in the terminal to send another 60 readings. Press Enter at the prompt to remove the stack. Only Grafana binds a random port on `127.0.0.1`. To test the eight panels and fifteen queries without an interactive session, use `-Monitoring Check`. CI runs that mode. The interactive `Explore` mode keeps the dashboard at its initial baseline and skips the final fault injections.
 
 ### Check the benchmark
 
@@ -171,7 +184,8 @@ Expect **6 passed, 0 failed**. The [Fargate service](infra/worker.tf) starts wit
 ```
 
 1. The [Java record](src/main/java/dev/pedro/network/Reading.java) validates the input, normalizes the device to `ONT-07` and keeps the business key `evt-07`. A latency of at least 250 ms means `DEGRADED` under this sample policy.
-2. The worker inserts the reading if the ID is new. A completed replay skips the lookup. Reusing the ID with different data preserves the first value and sends a topic, partition and offset to the failure topic after retries.
+2. The worker inserts the reading if the ID is new. A completed replay skips the lookup. Reusing the ID with a different device or latency preserves the first value and sends a topic, partition and offset to the failure topic after retries.
+   An optional UTC `observedAt` records the device time. A replay never overwrites the first value, including an unknown time. A different supplied timestamp increments a conflict counter. The [output format](docs/adr/0004-compatible-rollout.md) stays unchanged.
 3. The HTTP lookup runs outside the database transaction. A conditional update and an [outbox insert](src/main/resources/schema.sql) commit together. The publisher claims a bounded batch. It records only acknowledged sends with an unexpired, matching lease attempt.
 
 **Delivery semantics.** A crash after Kafka accepts the event and before the database records the acknowledgment can cause redelivery. The [example consumer](src/test/kotlin/dev/pedro/network/ReadingInbox.kt) records the `eventId` and counter change in one transaction before committing the offset. This protects the local database effect. The [transactional outbox](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html) keeps the database change and the intent to publish in the same transaction.
