@@ -27,7 +27,7 @@ internal class RolloutFleet(private val source: DataSource) : AutoCloseable {
             args += listOf("-jar", "/baseline.jar")
         } else {
             args += listOf(
-                "-Dloader.path=/probe", "-Dloader.main=dev.pedro.rollout.CanaryWorker",
+                "-Dloader.path=/probe.jar", "-Dloader.main=dev.pedro.rollout.CanaryWorker",
                 "-cp", "/app/network-worker.jar", "org.springframework.boot.loader.launch.PropertiesLauncher"
             )
         }

@@ -87,6 +87,13 @@ class RolloutTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify(self.doc, partial=True)
 
+    def test_complete_effects_cannot_excuse_restoring_both_readers_after_the_traffic_window(self):
+        # A real attempt recovered both assignments too late. Keep the release rule strict.
+        self.canary["timelineUs"]["restored"] = 59_999_999
+        self.assertEqual(verify(self.doc)["runs"][2]["effects"], 480)
+        self.rejects(("timelineUs", "restored"), 60_000_000)
+        self.rejects(("timelineUs", "restored"), 60_000_001)
+
     def test_migration_and_flag_boundaries(self):
         self.rejects(("traffic", "payload"), "unexpected")
         self.rejects(("timelineUs", "diagnostic"), "never archive diagnostics")

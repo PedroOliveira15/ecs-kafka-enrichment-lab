@@ -45,6 +45,9 @@ object RolloutProbe {
     }
 
     private fun run(trial: Trial, fleet: RolloutFleet, traffic: RolloutTraffic): Map<String, Any?> {
+        // Keep a bounded, numeric trail even if the trial is rejected before producing evidence.
+        fun mark(name: String, us: Long) = println("ROLLOUT_TIMING $name=$us")
+
         // Do not let a stale group member with a reused client ID pass for a fresh assignment.
         fun remove(slot: String) {
             fleet.stop(slot)
@@ -89,14 +92,17 @@ object RolloutProbe {
         val candidateOwners = traffic.owners()
         check(fleet.versions() == mapOf(first to "B", second to (trial.replacement ?: "B")))
         val ready = traffic.us()
+        mark("ready", ready)
         check(ready <= 35_000_000L)
 
         stage = "watch"
         traffic.waitUntil(maxOf(20_000_000L, ready + 1_000_000L))
         if (trial == Trial.CANARY) fleet.arm()
         val watch = traffic.us()
+        mark("watch", watch)
         val decision = RolloutGate.observe(watch, traffic::us, traffic::oldestPendingUs, traffic::waitUntil)
         val disable = traffic.disable()
+        decision.triggerUs?.let { mark("trigger", it) }
         val triggered = decision.triggerUs != null
         check(triggered == (trial == Trial.CANARY))
 
@@ -120,12 +126,17 @@ object RolloutProbe {
             traffic.us()
         }
         val takeover = removed?.let {
+            mark("removed", it)
             check(traffic.singleOwner(first).getValue(first).sorted() == listOf(0, 1, 2, 3))
-            traffic.us().also { fleet.start(second, "B") }
+            traffic.us().also { at ->
+                mark("takeover", at)
+                fleet.start(second, "B")
+            }
         }
         val restoredOwners = traffic.owners()
         RolloutGate.compatible(fleet.versions(), restoredOwners)
         val restored = traffic.us()
+        mark("restored", restored)
         check(restored < 60_000_000L)
 
         stage = "reconcile"

@@ -42,14 +42,16 @@ function Invoke-RolloutTrial([ValidateSet('control','restart','canary')][string]
         }
         docker @compose build --quiet worker | Out-Null
         $launch = @('run','--rm','-T','--no-deps','--entrypoint','java',
-            '-v',"$($classes):/probe:ro",'-v',"$($original):/baseline.jar:ro",
+            '-v',"$($probeJar):/probe.jar:ro",'-v',"$($probeLog):/probe-logback.xml:ro",'-v',"$($original):/baseline.jar:ro",
             '-e',"ROLLOUT_MODE=$Mode",'-e','SPRING_SQL_INIT_MODE=never')
         # The probe owns both worker processes, sharing only a private network and tmpfs.
         # Filter all application diagnostics before forwarding them to CI.
-        $lines = @(docker @compose @launch worker '-Xmx256m' '-Dlogback.configurationFile=/probe/recovery-logback.xml' `
-            '-Dloader.path=/probe' '-Dloader.main=dev.pedro.rollout.RolloutProbe' -cp /app/network-worker.jar `
+        $lines = @(docker @compose @launch worker '-Xmx256m' '-Dlogback.configurationFile=/probe-logback.xml' `
+            '-Dloader.path=/probe.jar' '-Dloader.main=dev.pedro.rollout.RolloutProbe' -cp /app/network-worker.jar `
             org.springframework.boot.loader.launch.PropertiesLauncher | ForEach-Object {
-                if ($_.StartsWith('ROLLOUT_FAILURE ')) { Write-Host $_ }
+                if ($_ -cmatch '^ROLLOUT_TIMING (ready|watch|trigger|removed|takeover|restored)=[0-9]{1,12}$') {
+                    Write-Host $_
+                } elseif ($_.StartsWith('ROLLOUT_FAILURE ')) { Write-Host $_ }
                 elseif ($_.StartsWith('ROLLOUT_RESULT ')) { $_ }
             })
         if ($lines.Count -ne 1) { throw 'Missing or duplicate rollout record.' }
@@ -68,13 +70,23 @@ try {
     & $Python -B -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)'
     $result = Join-Path (Get-Location).Path 'target/rollout.json'
     $candidate = Join-Path (Get-Location).Path 'target/rollout.candidate.json'
-    if ([IO.File]::Exists($result)) { [IO.File]::Move($result, $candidate, $true) }
+    # A failed repeat must not leave a stale summary next to the current candidate.
+    foreach ($name in 'rollout','rollout-summary') {
+        $old = Join-Path (Get-Location).Path "target/$name.json"
+        $previousFile = Join-Path (Get-Location).Path "target/$name.previous.json"
+        if ([IO.File]::Exists($old)) { [IO.File]::Move($old, $previousFile, $true) }
+    }
     if (-not $SkipBuild) { mvn -B -ntp -C "-DfailIfNoTests=true" clean verify }
     Test-WorkerPackage
     $classes = (Resolve-Path -LiteralPath 'target/test-classes').Path
     $strict = New-StrictReader
     $original = (Resolve-Path -LiteralPath "$strict/target/network-worker.jar").Path
-    $loader = @("-Dloader.path=$classes", '-Dloader.main=dev.pedro.rollout.ContractProbe', '-cp')
+    # Avoid repeated class lookups against a host-mounted directory on Docker Desktop.
+    # The fixtures stay in a second, read-only JAR. Only network-worker.jar enters the image.
+    $probeJar = Join-Path $strict 'probe.jar'
+    $probeLog = Join-Path $classes 'recovery-logback.xml'
+    jar --create --file $probeJar --no-manifest -C $classes .
+    $loader = @("-Dloader.path=$probeJar", '-Dloader.main=dev.pedro.rollout.ContractProbe', '-cp')
     java @loader $original org.springframework.boot.loader.launch.PropertiesLauncher A
     java @loader target/network-worker.jar org.springframework.boot.loader.launch.PropertiesLauncher B
     $runs = @()
