@@ -14,6 +14,13 @@ internal class RolloutStore(source: DataSource) {
         Boolean::class.javaObjectType, first, second, first, second
     ) == true
 
+    /** Both diagnostic counts describe a single database snapshot. No payload or identifier is returned. */
+    fun backlog(): Pair<Long, Long> = checkNotNull(db.queryForObject(
+        """SELECT count(*), count(*) FILTER (WHERE available_at > now())
+           FROM event_outbox WHERE published_at IS NULL""",
+        { row, _ -> row.getLong(1) to row.getLong(2) }
+    ))
+
     fun pending(): Long = checkNotNull(db.queryForObject(
         "SELECT count(*) FROM event_outbox WHERE published_at IS NULL", Long::class.javaObjectType
     ))

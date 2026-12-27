@@ -51,6 +51,8 @@ function Invoke-RolloutTrial([ValidateSet('control','restart','canary')][string]
             org.springframework.boot.loader.launch.PropertiesLauncher | ForEach-Object {
                 if ($_ -cmatch '^ROLLOUT_TIMING (ready|watch|trigger|removed|takeover|restored)=[0-9]{1,12}$') {
                     Write-Host $_
+                } elseif ($_ -cmatch '^ROLLOUT_PRECHECK ageUs=[0-9]{1,12} pending=[0-9]{1,5} leased=[0-9]{1,5}$') {
+                    Write-Host $_
                 } elseif ($_.StartsWith('ROLLOUT_FAILURE ')) { Write-Host $_ }
                 elseif ($_.StartsWith('ROLLOUT_RESULT ')) { $_ }
             })

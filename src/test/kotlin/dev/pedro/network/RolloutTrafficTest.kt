@@ -61,6 +61,70 @@ class RolloutTrafficTest {
     }
 
     @Test
+    fun `precheck reads no SQL when healthy and rejects a pre-existing breach without dropping the ACK`() {
+        val ack = schedule[120].copy(ackUs = 15_006_140L)
+        val acks = listOf(ack)
+        val budget = 5_000_000L
+        val reports = mutableListOf<String>()
+        RolloutPending(20_006_139L, acks, emptyMap()).requireHealthy(budget,
+            { error("Unnecessary outbox query") }, { error("Unexpected diagnostic") })
+        assertThatThrownBy {
+            RolloutPending(20_006_140L, acks, emptyMap()).requireHealthy(budget, { 3L to 2L }, { reports.add(it) })
+        }.isInstanceOf(IllegalStateException::class.java)
+        assertThat(reports).containsExactly("ROLLOUT_PRECHECK ageUs=5000000 pending=3 leased=2")
+        assertThat(RolloutPending(20_006_141L, acks, emptyMap()).ageUs).isEqualTo(5_000_001L)
+        val effect = mapOf(ack.offer.input.id to 20_006_141L)
+        assertThat(RolloutPending(20_006_141L, acks, effect).ageUs).isZero()
+    }
+
+    @Test
+    fun `either blocked or sibling partition can fire the first fresh breach on C`() {
+        val sibling = schedule[162]
+        val blocked = schedule[163].copy(ackUs = sibling.ackUs + 500L)
+        val budget = 5_000_000L
+        for (cause in listOf(sibling, blocked)) {
+            val sampleUs = cause.ackUs + budget
+            val pending = RolloutPending(sampleUs, listOf(cause, blocked).distinct(), emptyMap())
+            pending.requireCandidate(blocked, budget, 20_000_000L, sampleUs + 10L, listOf(2, 3))
+        }
+    }
+
+    @Test
+    fun `a stale or unrelated first breach cannot be attributed to a later blocked message`() {
+        val budget = 5_000_000L
+        val watch = 20_000_000L
+        val blocked = schedule[163].copy(ackUs = watch + 200L)
+        val trigger = blocked.ackUs + budget
+        // C also exceeds the budget, but a different delivery was actually oldest.
+        for (other in listOf(schedule[158], schedule[160])) {
+            val pending = RolloutPending(trigger, listOf(blocked, other), emptyMap())
+            assertThatThrownBy { pending.requireCandidate(blocked, budget, watch, trigger, listOf(2, 3)) }
+                .isInstanceOf(IllegalStateException::class.java)
+        }
+        val fresh = RolloutPending(trigger, listOf(blocked), emptyMap())
+        for (invalid in listOf(blocked.copy(ackUs = watch), blocked.copy(ackUs = trigger + 1), schedule[161])) {
+            assertThatThrownBy { fresh.requireCandidate(invalid, budget, watch, trigger, listOf(2, 3)) }
+                .isInstanceOf(IllegalStateException::class.java)
+        }
+    }
+
+    @Test
+    fun `a resolved ACK or a sub-budget sample cannot justify a trigger`() {
+        val blocked = schedule[163]
+        val budget = 5_000_000L
+        val threshold = blocked.ackUs + budget
+        val commits = mutableMapOf<String, Long>()
+        val pending = RolloutPending(threshold, listOf(blocked), commits)
+        val early = RolloutPending(threshold - 1, listOf(blocked), emptyMap())
+        commits[blocked.offer.input.id] = threshold + 1
+        for (invalid in listOf(pending, early)) {
+            assertThatThrownBy {
+                invalid.requireCandidate(blocked, budget, 20_000_000L, threshold + 1, listOf(2, 3))
+            }.isInstanceOf(IllegalStateException::class.java)
+        }
+    }
+
+    @Test
     fun `calculate rank per partition from first send to commit and count only strict breaches`() {
         val commits = schedule.associate {
             it.offer.input.id to it.offer.sendUs + it.offer.tick * 1_000L + it.offer.input.partition

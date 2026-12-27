@@ -1,7 +1,6 @@
 package dev.pedro.rollout
 
 import java.nio.file.Files
-import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 import javax.sql.DataSource
 
@@ -65,6 +64,8 @@ internal class RolloutFleet(private val source: DataSource) : AutoCloseable {
         val current = replicas.getValue(slot)
         val process = current.process
         check(process.isAlive)
+        // Stop only this JVM from claiming rows. Its Kafka producer and JDBC pool are still alive.
+        if (current.version == "B") check(request(process, ProbeRequest.DRAIN) == "drained")
         if (current.version == "C") process.destroyForcibly() else process.destroy()
         check(process.waitFor(18, TimeUnit.SECONDS))
         check(process.exitValue() in if (current.version == "C") listOf(137) else listOf(143, 0))
@@ -76,27 +77,28 @@ internal class RolloutFleet(private val source: DataSource) : AutoCloseable {
         return exerciseMigration(source).also { expanded = true }
     }
 
-    fun arm() {
+    fun arm(watchUs: Long) {
         check(versions()["worker-b"] == "C")
-        Files.createFile(CanaryWorker.armFile)
+        CanaryWorker.publish(CanaryWorker.armFile, RolloutGate.firstEligible(watchUs).toString())
     }
 
     fun blocked(): String? = CanaryWorker.blockFile.takeIf { Files.exists(it) }?.let { Files.readString(it) }
 
     fun conflicts(): Long {
         check(versions().values.toList() == listOf("B", "B"))
-        return replicas.values.sumOf { replica ->
-            val child = replica.process
-            val path = Path.of("/tmp/conflicts-${child.pid()}")
-            check(!Files.exists(path))
-            child.outputStream.apply { write(1); flush() }
-            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
-            while (!Files.exists(path)) {
-                check(child.isAlive && System.nanoTime() < deadline)
-                Thread.sleep(20)
-            }
-            Files.readString(path).toLong()
+        return replicas.values.sumOf { request(it.process, ProbeRequest.COUNTER).toLong() }
+    }
+
+    private fun request(child: Process, action: ProbeRequest): String {
+        val path = action.reply(child.pid())
+        check(!Files.exists(path))
+        child.outputStream.apply { write(action.code); flush() }
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(action.waitSeconds)
+        while (!Files.exists(path)) {
+            check(child.isAlive && System.nanoTime() < deadline)
+            Thread.sleep(20)
         }
+        return Files.readString(path)
     }
 
     override fun close() {

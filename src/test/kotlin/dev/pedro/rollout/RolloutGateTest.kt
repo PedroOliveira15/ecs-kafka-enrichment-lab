@@ -9,6 +9,16 @@ class RolloutGateTest {
     private val assigned = mapOf("worker-b" to listOf(0, 1), "worker-a" to listOf(2, 3))
 
     @Test
+    fun `a partially sent tick cannot become the canary fault`() {
+        assertThat(RolloutGate.firstEligible(20_000_000L)).isEqualTo(165)
+        assertThat(RolloutGate.firstEligible(20_499_999L)).isEqualTo(165)
+        assertThat(RolloutGate.firstEligible(20_500_000L)).isEqualTo(169)
+        for (instant in listOf(-1L, 59_500_000L)) {
+            assertThatThrownBy { RolloutGate.firstEligible(instant) }.isInstanceOf(IllegalArgumentException::class.java)
+        }
+    }
+
+    @Test
     fun `both slots need the compatible fallback before enabling the producer`() {
         RolloutGate.compatible(versions, assigned)
         for (other in listOf("A", "C", "unknown")) {

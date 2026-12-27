@@ -6,9 +6,10 @@ The [verification script](../scripts/verify.ps1) starts a fresh Compose project 
 | --- | --- |
 | [Java contract](../src/test/java/dev/pedro/network/ReadingTest.java) | 11 passed |
 | [Replay and timestamp conflicts](../src/test/kotlin/dev/pedro/network/ReadingReplayTest.kt) | 3 passed |
-| [Rollout workload and first effects](../src/test/kotlin/dev/pedro/network/RolloutTrafficTest.kt) | 7 passed |
-| [Release and reversal conditions](../src/test/kotlin/dev/pedro/rollout/RolloutGateTest.kt) | 5 passed |
-| [Archived trial reconciliation](../scripts/test_rollout.py) | 11 Python tests passed |
+| [Rollout workload and first effects](../src/test/kotlin/dev/pedro/network/RolloutTrafficTest.kt) | 11 passed |
+| [Release and reversal conditions](../src/test/kotlin/dev/pedro/rollout/RolloutGateTest.kt) | 6 passed |
+| [Per-worker publication drain](../src/test/kotlin/dev/pedro/rollout/PublicationDrainTest.kt) | 8 passed |
+| [Archived trial reconciliation](../scripts/test_rollout.py) | 15 Python tests passed |
 | [Rollback chart](../scripts/test_plot_rollout.py) | 3 Python tests passed |
 | [Contract upgrade](rollout/README.md) | Real A and B parsers, blocked migration, mixed readers, 480 timed effects per arm, three safe replays and three invalid controls per arm |
 | [Directory safeguards](../src/test/java/dev/pedro/network/DeviceDirectoryTest.java) | 8 passed |
@@ -70,9 +71,9 @@ The [SQL fixture](../fixtures/backlog.sql) inserts 34 additional outbox rows in 
 
 In the separate interactive exercise, pressing `b` sent 60 additional readings through Kafka. The database moved from 35 to 95 confirmed events. Closing the prompt removed the temporary dashboard and the Compose project.
 
-The [compatible rollback study](rollout/README.md) reports two complete, checked series. A separate attempt missed the restoration deadline and was excluded from the totals. The live CI job runs its own series and rechecks the archived data independently.
+The [compatible rollback study](rollout/README.md) includes two original series and a separate rehearsal with coordinated handoffs. One local attempt missed the restoration deadline. A later CI run signaled a pre-existing delay before the injected fault could explain it. Both were rejected. The live CI job runs a fresh series and rechecks all three saved traces.
 
-The **153 tests** include **81 JUnit, 66 Python and 6 Terraform mock tests**. The seven PowerShell safety checks, Prometheus rule tests, live Docker runs, chart and CSV comparisons are tracked separately. Unit tests simulate failed futures, a synchronous send failure, an exhausted budget, a stale marker and a failed confirmation transaction. The separate [worker crash experiment](failover/README.md) stops one publisher between the Kafka acknowledgment and SQL confirmation. It reuses the same packaged service and leaves the lease clock untouched.
+The **170 tests** include **94 JUnit, 70 Python and 6 Terraform mock tests**. The seven PowerShell safety checks, Prometheus rule tests, live Docker runs, chart and CSV comparisons are tracked separately. Unit tests simulate failed futures, a synchronous send failure, an exhausted budget, a stale marker and a failed confirmation transaction. The separate [worker crash experiment](failover/README.md) stops one publisher between the Kafka acknowledgment and SQL confirmation. It reuses the same packaged service and leaves the lease clock untouched.
 
 The [continuous scenario](continuous/README.md) keeps the input schedule independent of the worker. The [second decision record](adr/0002-continuous-traffic.md) explains how the probe separates the first committed effect of a fresh reading from recovery of the interrupted publication. CI compares a newly calculated summary and SVG with the recorded files and verifies the opposite worker exit separately. A live pair exercises the same invariants without requiring a particular latency.
 

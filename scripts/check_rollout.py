@@ -109,11 +109,13 @@ def deliveries(traffic, times):
     return rows
 
 
-def possible_age(ack_effects, start, end, age):
+def possible_age(ack_effects, start, end, age, eligible=None):
     """The feed reads its clock between the sampling deadline and the logged sample.
 
     At a possible observation time, all earlier ACKs must have a committed effect.
     Equality permits an ACK or effect landing in the same microsecond as the sample.
+    For a breach, only eligible ACKs can explain the measured age, but every older
+    ACK still participates in the oldest-pending check.
     """
     previous_effect = 0
     for ack, effect in ack_effects:
@@ -121,7 +123,8 @@ def possible_age(ack_effects, start, end, age):
             return True
         if ack > end:
             return False
-        if age and max(start, previous_effect) <= ack + age <= min(end, effect):
+        if (age and max(start, previous_effect) <= ack + age <= min(end, effect)
+                and (eligible is None or ack in eligible)):
             return True
         previous_effect = max(previous_effect, effect)
     return age == 0 and max(start, previous_effect) <= end
@@ -132,12 +135,20 @@ def check_gate(run, times, rows):
     require(isinstance(samples, list) and 1 <= len(samples) <= 1 + WINDOW // INTERVAL, "Bad gate sample count")
     ack_effects = sorted((r.ack, r.effect) for r in rows)
     due = times["watch"]
+    # Kafka may acknowledge the sibling partition first. Either lane on C can
+    # explain the breach. Pre-existing backlog and the other worker cannot.
+    candidate = run["candidateOwners"]["worker-b"]
+    fresh = {r.ack for r in rows if r.ack > times["watch"] and r.partition in candidate}
     end = due + WINDOW
     for i, sample in enumerate(samples):
         require(vector(sample, 2), "Invalid gate observation")
         at, age = sample
         require(due <= at <= min(due + 1_000_000, times["disable"]), "Missing or late gate observation")
-        require(possible_age(ack_effects, due, at, age), "Pending age disagrees with ACK and effect evidence")
+        if age >= BUDGET:
+            require(possible_age(ack_effects, due, at, age, fresh),
+                    "Breach not attributable to a post-watch ACK on the candidate")
+        else:
+            require(possible_age(ack_effects, due, at, age), "Pending age disagrees with ACK and effect evidence")
         stop = age >= BUDGET or at >= end
         require(stop == (i == len(samples) - 1), "Gate did not stop at the first breach or deadline")
         due = min(end, at + INTERVAL)
@@ -153,6 +164,7 @@ def check_checkpoint(run, times, rows):
     require(natural(number) and 1 <= number <= COUNT, "Unrecognized blocked ID")
     blocked = rows[number - 1]
     expect(run, blockedKey=f"roll-{number:04d}")
+    require(times["watch"] < blocked.ack <= times["trigger"], "Blocked ACK outside the canary watch")
     lane = blocked.partition
     require(lane in run["candidateOwners"]["worker-b"], "Blocked partition not assigned to C")
     cut = times["disable"]

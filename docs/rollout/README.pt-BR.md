@@ -50,6 +50,14 @@ Na primeira rodada com falha, `roll-0163` bloqueou a partição 2. Atrás dela, 
 
 **Como interpretar os tempos** · A regra mede a espera desde a confirmação do Kafka até a confirmação da transação do consumidor. O p95 começa no primeiro envio e inclui as 120 leituras de cada partição, mesmo fora da janela de observação. O campo `drainUs` no JSON começa quando o produtor desativa o horário, cerca de 5 ms depois do disparo. Os intervalos do gráfico começam no disparo. Uma única réplica conseguiu processar as pendências antes da volta da segunda.
 
+## Como descartamos um atraso anterior
+
+Na [primeira execução do CI após o merge](https://github.com/PedroOliveira15/ecs-kafka-enrichment-lab/actions/runs/52177619653/job/161347318151), uma espera de cinco segundos foi detectada **5,111 ms** após o início da observação. A réplica C ainda não tinha registrado uma leitura bloqueada. O teste reprovou a tentativa. Uma leitura já estava pendente, mas o registro não mostrou a causa. Uma publicação interrompida era uma hipótese.
+
+Agora, nas paradas planejadas, a réplica B deixa de reservar novas linhas e aguarda as confirmações das próprias publicações no banco. Antes de ativar a falha, o teste rejeita uma espera que já exceda o limite. Só um novo ciclo de envios pode bloquear C. Todas as confirmações pendentes continuam na medição. O disparo precisa vir de uma confirmação recebida após o início da observação em uma partição de C. Mantivemos a queda forçada, a carga e os prazos. [Protocolo atualizado em inglês](rfc.md#additional-checks-after-the-first-ci-run-on-main) · [Testes de concorrência](../../src/test/kotlin/dev/pedro/rollout/PublicationDrainTest.kt)
+
+**Novo ensaio com parada coordenada.** No controle e nas reinicializações planejadas houve, respectivamente, 0 e 0 leituras acima de cinco segundos. Com a falha, foram 43. A regra disparou 5,524 s após o início da observação. Os 208 IDs confirmados até o corte tiveram o primeiro efeito em até 10,395 s após o disparo. A segunda B voltou a ter partições após 15,697 s. Cada cenário terminou com 480 efeitos. Esse ensaio fica separado das duas séries originais e do gráfico. [Dados do novo ensaio](handoff.json) · [Resumo validado](handoff-summary.json)
+
 ## Como funciona a reversão
 
 1. **A é a versão original.** O teste compila o JAR anterior e confirma que ele rejeita o novo formato. Em uma tabela populada, a [migração](../../src/main/resources/db/migration/V2__reading_observed_at.sql) encontra um bloqueio e aborta após o limite de dois segundos. Depois de liberar o bloqueio, o teste aplica o SQL duas vezes e confere as quatro leituras antigas com horário desconhecido.
@@ -69,11 +77,12 @@ git clone https://github.com/PedroOliveira15/ecs-kafka-enrichment-lab.git
 cd ecs-kafka-enrichment-lab
 ```
 
-**2. Confira as duas séries salvas.** Instale Python 3.10 ou superior. No Windows, substitua `python3` por `python` se necessário. Nenhum pacote adicional é obrigatório.
+**2. Confira as duas séries originais e o ensaio com parada coordenada.** Instale Python 3.10 ou superior. No Windows, substitua `python3` por `python` se necessário. Nenhum pacote adicional é obrigatório.
 
 ```sh
 python3 -B scripts/check_rollout.py docs/rollout/results.json
 python3 -B scripts/check_rollout.py docs/rollout/repeat.json
+python3 -B scripts/check_rollout.py docs/rollout/handoff.json
 python3 -B scripts/plot_rollout.py docs/rollout/results.json --check docs/rollout/rollback.svg
 ```
 
@@ -103,4 +112,4 @@ Abra `target/rollout.json` e `target/rollout-summary.json`. O sufixo `.candidate
 
 ## Limites da evidência
 
-São duas séries locais, com dados sintéticos, um broker, uma API HTTP simulada e dois processos Java no mesmo contêiner isolado. A reinicialização planejada é graciosa e o encerramento de C é forçado. O tempo observado inclui a recuperação do grupo. A garantia de efeito único vale para a transação do consumidor no PostgreSQL. Chamadas externas precisam de proteção própria. A execução dispensa recursos e credenciais da AWS. O ensaio não mede o tempo de uma implantação real no ECS.
+Os ensaios locais usam dados sintéticos, um broker, uma API HTTP simulada e dois processos Java no mesmo contêiner isolado. A reinicialização planejada é graciosa e o encerramento de C é forçado. O tempo observado inclui a recuperação do grupo. A garantia de efeito único vale para a transação do consumidor no PostgreSQL. Chamadas externas precisam de proteção própria. A execução dispensa recursos e credenciais da AWS. O ensaio não mede o tempo de uma implantação real no ECS.

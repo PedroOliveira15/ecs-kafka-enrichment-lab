@@ -50,6 +50,14 @@ In the first canary trial, `roll-0163` blocked partition 2. Behind it, **`roll-0
 
 **Why three clocks matter.** The release rule observes outstanding work from Kafka ACK to first confirmed SQL effect. The table of p95 values starts at the producer's first send and includes all 120 scheduled IDs per partition, even outside the watch. Recovery of queued work and restoration of two readers are separate events. The JSON's `drainUs` starts at flag cutoff, about 5 ms after the trigger in this run. The chart starts its intervals at the trigger.
 
+## How we ruled out a pre-existing delay
+
+In [the first CI run after merge](https://github.com/PedroOliveira15/ecs-kafka-enrichment-lab/actions/runs/52177619653/job/161347318151), a five-second breach appeared **5.111 ms** into the watch. The candidate had not yet recorded a blocked key. The harness rejected the attempt. An earlier ACK was already waiting, and that trace could not identify why. An interrupted publication was one possible explanation.
+
+We changed the test in three ways. The outgoing B now stops taking new leases and waits for full SQL confirmation of its own active publications before a planned exit. The test rejects an existing breach before it arms C, then starts the fault only on a fresh tick. It still watches every outstanding acknowledgment. The trigger must be attributable to an ACK observed after the watch began on a partition owned by C. The abrupt exit, workload and deadlines remain unchanged. See [the revised protocol](rfc.md#additional-checks-after-the-first-ci-run-on-main) and [concurrent handoff tests](../../src/test/kotlin/dev/pedro/rollout/PublicationDrainTest.kt).
+
+**Separate handoff rehearsal.** The control and planned restarts recorded 0 and 0 readings over five seconds. The delayed candidate recorded 43. The trigger fired 5.524 s into the watch. All 208 acknowledged IDs in the cutoff cohort had their first effect 10.395 s after the trigger. Full B/B ownership returned after 15.697 s. All three arms had 480 effects each. This rehearsal is separate from the original two series and their chart. [Handoff data](handoff.json) · [Verified summary](handoff-summary.json)
+
 ## What the harness verifies
 
 1. [A real schema change](../../src/test/kotlin/dev/pedro/rollout/RolloutMigration.kt) first times out under lock contention. Retry after release and a second application leave four legacy rows with no invented observation time.
@@ -67,11 +75,12 @@ git clone https://github.com/PedroOliveira15/ecs-kafka-enrichment-lab.git
 cd ecs-kafka-enrichment-lab
 ```
 
-**2. Verify both saved series.** Install Python 3.10 or later. No additional Python packages are needed. On Windows use `python` in place of `python3` if needed.
+**2. Verify the two original series and the handoff rehearsal.** Install Python 3.10 or later. No additional Python packages are needed. On Windows use `python` in place of `python3` if needed.
 
 ```sh
 python3 -B scripts/check_rollout.py docs/rollout/results.json
 python3 -B scripts/check_rollout.py docs/rollout/repeat.json
+python3 -B scripts/check_rollout.py docs/rollout/handoff.json
 python3 -B scripts/plot_rollout.py docs/rollout/results.json --check docs/rollout/rollback.svg
 ```
 
@@ -101,4 +110,4 @@ Inspect `target/rollout.json` and `target/rollout-summary.json`. Treat `.candida
 
 ## Limits
 
-These are two local series with synthetic traffic, a single broker, an HTTP fixture and two worker JVMs in one isolated container. The assigned partitions and the clocks are observed. The delay is deliberately inserted in test code. The planned restart exits gracefully and the stalled candidate is forcibly removed, so the observed difference also includes group recovery. The experiment demonstrates one **transactional SQL effect** per ID. It makes no guarantee about arbitrary external calls. No AWS resources or ECS deployment were used. Review [the rollback procedure](../operations.md#roll-back-a-reader-under-load) before applying these ideas to another system.
+These local trials use synthetic traffic, a single broker, an HTTP fixture and two worker JVMs in one isolated container. The assigned partitions and the clocks are observed. The delay is deliberately inserted in test code. The planned restart exits gracefully and the stalled candidate is forcibly removed, so the observed difference also includes group recovery. The experiment demonstrates one **transactional SQL effect** per ID. It makes no guarantee about arbitrary external calls. No AWS resources or ECS deployment were used. Review [the rollback procedure](../operations.md#roll-back-a-reader-under-load) before applying these ideas to another system.
