@@ -63,7 +63,7 @@ docker compose version
 pwsh -NoProfile -NonInteractive -File ./scripts/verify.ps1
 ```
 
-The [script](scripts/verify.ps1) builds the JAR, runs **81 JUnit tests** and starts Kafka, PostgreSQL, a [synthetic directory](fixtures/directory.py) and the packaged worker on a private Docker network. It checks topic offsets, HTTP calls, publication groups and lease expiry. The first case creates one output. A separate SQL fixture adds 34 records to exercise batching. The final check injects two database failures, reopens the consumer and compares `target/recovery.tsv` with the [recorded trace](docs/recovery.tsv). The script removes its own containers and volumes on exit.
+The [script](scripts/verify.ps1) builds the JAR, runs **94 JUnit tests** and starts Kafka, PostgreSQL, a [synthetic directory](fixtures/directory.py) and the packaged worker on a private Docker network. It checks topic offsets, HTTP calls, publication groups and lease expiry. The first case creates one output. A separate SQL fixture adds 34 records to exercise batching. The final check injects two database failures, reopens the consumer and compares `target/recovery.tsv` with the [recorded trace](docs/recovery.tsv). The script removes its own containers and volumes on exit.
 
 ```text
 PASS | API 503 then 200 | 3 Kafka inputs | 1 enriched event | 1 conflict pointer
@@ -85,7 +85,7 @@ python3 -B scripts/check_rollout.py docs/rollout/results.json
 pwsh -NoProfile -NonInteractive -File ./scripts/rollout.ps1
 ```
 
-Expect `A | original accepted | extended rejected`, then B accepting both forms. Each of the three fresh runs must report `480 effects`. Only the delayed candidate should trigger rollback. The script verifies the migration, retained record, timestamps, replay policy and quarantine pointers before writing `target/rollout.json`. [Reproduce the study](docs/rollout/README.md#reproduce-the-study) or [review the rollback procedure](docs/operations.md#roll-back-a-reader-under-load).
+Expect `A | original accepted | extended rejected`, then B accepting both forms. Each of the three fresh runs must report `480 effects`. Only the delayed candidate should trigger rollback. Before a planned stop, the outgoing test worker stops claiming rows and finishes its own publications. The failed worker still exits by force. The harness [checks which ACK caused the trigger](docs/rollout/README.md#how-we-ruled-out-a-pre-existing-delay), then verifies the migration, retained record, timestamps, replay policy and quarantine pointers before writing `target/rollout.json`. [Reproduce the study](docs/rollout/README.md#reproduce-the-study) or [review the rollback procedure](docs/operations.md#roll-back-a-reader-under-load).
 
 ### Test a worker crash
 

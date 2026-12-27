@@ -63,7 +63,7 @@ docker compose version
 pwsh -NoProfile -NonInteractive -File ./scripts/verify.ps1
 ```
 
-O [script](scripts/verify.ps1) empacota o JAR, executa **81 testes JUnit** e inicia Kafka, PostgreSQL, um [serviço de inventário simulado](fixtures/directory.py) e a aplicação em uma rede Docker privada. Ele verifica os tópicos, as consultas HTTP e a validade das reservas. O primeiro caso gera uma saída. Uma segunda carga de 34 registros adicionados por SQL testa a publicação em lotes. Por fim, o teste de recuperação força duas falhas no banco, reabre o consumidor e compara o arquivo `target/recovery.tsv` com [a evidência publicada](docs/recovery.tsv). O script remove os contêineres e volumes que criou.
+O [script](scripts/verify.ps1) empacota o JAR, executa **94 testes JUnit** e inicia Kafka, PostgreSQL, um [serviço de inventário simulado](fixtures/directory.py) e a aplicação em uma rede Docker privada. Ele verifica os tópicos, as consultas HTTP e a validade das reservas. O primeiro caso gera uma saída. Uma segunda carga de 34 registros adicionados por SQL testa a publicação em lotes. Por fim, o teste de recuperação força duas falhas no banco, reabre o consumidor e compara o arquivo `target/recovery.tsv` com [a evidência publicada](docs/recovery.tsv). O script remove os contêineres e volumes que criou.
 
 ```text
 PASS | API 503 then 200 | 3 Kafka inputs | 1 enriched event | 1 conflict pointer
@@ -85,7 +85,7 @@ python3 -B scripts/check_rollout.py docs/rollout/results.json
 pwsh -NoProfile -NonInteractive -File ./scripts/rollout.ps1
 ```
 
-Espere `A | original accepted | extended rejected` e, em seguida, a aceitação dos dois formatos por B. Cada rodada deve mostrar `480 effects`. Só a réplica com atraso induzido deve acionar a reversão. O script verifica a migração, a mensagem retida, os horários, os reenvios e as referências de falha antes de gravar `target/rollout.json`. [Veja o passo a passo e os resultados](docs/rollout/README.pt-BR.md).
+Espere `A | original accepted | extended rejected` e, em seguida, a aceitação dos dois formatos por B. Cada rodada deve mostrar `480 effects`. Só a réplica com atraso induzido deve acionar a reversão. Numa parada planejada, a réplica em teste deixa de reservar linhas e conclui as próprias publicações. A réplica com falha ainda sofre encerramento forçado. O ensaio [verifica qual confirmação disparou o alerta](docs/rollout/README.pt-BR.md#como-descartamos-um-atraso-anterior), a migração, a mensagem retida, os horários, os reenvios e as referências de falha antes de gravar `target/rollout.json`. [Veja o passo a passo e os resultados](docs/rollout/README.pt-BR.md).
 
 ### Teste a queda de uma réplica
 

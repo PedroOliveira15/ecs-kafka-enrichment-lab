@@ -104,12 +104,14 @@ jobs:
           cache-jdk: false
           cache-read-only: true
 
-      - name: Independently reconcile both archived series and the chart
+      - name: Reconcile both baseline series, the handoff exercise and the chart
         run: |
           python3 -B scripts/check_rollout.py docs/rollout/results.json --summary "$RUNNER_TEMP/rollout-summary.json"
           cmp docs/rollout/summary.json "$RUNNER_TEMP/rollout-summary.json"
           python3 -B scripts/check_rollout.py docs/rollout/repeat.json --summary "$RUNNER_TEMP/rollout-repeat.json"
           cmp docs/rollout/repeat-summary.json "$RUNNER_TEMP/rollout-repeat.json"
+          python3 -B scripts/check_rollout.py docs/rollout/handoff.json --summary "$RUNNER_TEMP/rollout-handoff.json"
+          cmp docs/rollout/handoff-summary.json "$RUNNER_TEMP/rollout-handoff.json"
           python3 -B scripts/plot_rollout.py docs/rollout/results.json --check docs/rollout/rollback.svg
 
       - name: Build the worker and run three fresh local Kafka trials

@@ -24,6 +24,16 @@ During a six-second watch, [sample](../../src/test/kotlin/dev/pedro/rollout/Roll
 
 At cutoff, freeze the cohort of IDs already acknowledged. Before stopping C, prove that the blocked ID and a **different extended ID** behind it are absent from both SQL tables, that the input offset has not advanced past the block and that the broker already has the later record. Stop C, verify the survivor owns all partitions, add B and require the B/B assignment before the minute ends. Keep the expanded column and all offsets. Measure the final effect of the cutoff cohort independently of restoration. A surviving reader may clear the queue first.
 
+## Additional checks after the first CI run on main
+
+The [rejected run](https://github.com/PedroOliveira15/ecs-kafka-enrichment-lab/actions/runs/52177619653/job/161347318151) crossed a five-second threshold just 5.111 ms into the canary watch. The original test failed safely at the blocked-record check. The earlier cause could not be identified from that log. The following refinements apply to the [handoff rehearsal](handoff.json) and all new live trials. Both original archives remain unchanged.
+
+1. On each planned B exit, close publication admission **on that worker only**. A [test-only decorator](../../src/test/kotlin/dev/pedro/rollout/PublicationDrain.kt) includes a claim already in SQL before the result is known. Wait up to six seconds for all of its admitted batches to receive full confirmations. An ambiguous result, a missing attempt or a timeout invalidates the handoff. The wait starts inside the measured replacement time. Only after a private confirmation may the parent send SIGTERM. The other worker and the feed continue. C is still killed without a drain.
+2. Check the oldest outstanding acknowledgment before arming. Reject a prior breach and emit bounded age, pending and leased counts. Keep **all** ACKs in the watch. A previously acknowledged message that crosses the budget during the watch still stops the release and invalidates the fault attribution.
+3. Mark the watch first. Only the next complete scheduled tick or a later one can block C. At the first breach require the oldest outstanding ACK to be on a partition owned by C and acknowledged after the watch began. The blocked key's ACK must also be fresh. A sibling partition can have an earlier ACK than the intercepted record. The offline verifier checks whether the measured age can be explained by such an ACK given the sampling interval. We did not change the workload, five-second budget, six-second window or the 35 s and 60 s deadlines.
+
+These controls isolate a local experiment. The deployed application would require its own shutdown protocol, readiness checks and instrumentation. No production deployment is implied.
+
 ## Acceptance checks
 
 - Reconcile all 480 first effects per arm. Require one receipt and one counter increment per ID, correct stored observation times, unchanged six-field output, all committed input positions at 123, zero final lag, no pending outbox rows and no valid events in quarantine. A duplicate publication is counted and must not create another effect.
